@@ -1,0 +1,8 @@
+# The image needs only the dependency files; everything else is mounted at run time.
+*
+!requirements.lock
+!requirements-torch.lock
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+.telemetry/

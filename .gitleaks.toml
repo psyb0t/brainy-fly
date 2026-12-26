@@ -1,0 +1,14 @@
+title = "brainy-fly secret scanning"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Gitignored local state, downloads, caches and build output"
+paths = [
+  '''(^|/)\.env$''',
+  '''(^|/)data(?:/|$)''',
+  '''(^|/)\.(?:ruff_cache|telemetry)(?:/|$)''',
+  '''(^|/)__pycache__(?:/|$)''',
+  '''(^|/)node_modules(?:/|$)''',
+]

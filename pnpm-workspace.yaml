@@ -1,0 +1,4 @@
+# Seven days, in minutes: a release must be this old before it can be installed.
+minimumReleaseAge: 10080
+ignoredBuiltDependencies:
+  - esbuild

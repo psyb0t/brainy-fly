@@ -1,0 +1,14 @@
+{
+  "name": "brainy-fly",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "pnpm@10.34.10",
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "assemblyscript": "0.28.21",
+    "esbuild": "0.28.2",
+    "prettier": "3.10.3"
+  }
+}

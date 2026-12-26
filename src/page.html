@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The fly in the meadow</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --page: #0a0f1c;
+        --card: #0f1624;
+        --line: #24304a;
+        --ink: #e8edf7;
+        --faint: #8a97b1;
+        --seen: #338ced;
+        --said: #d28e05;
+        --plan: #3fbf7f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 14px;
+        background: var(--page);
+        color: var(--ink);
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 380px;
+        gap: 14px;
+        max-width: 1760px;
+        margin: auto;
+      }
+      section {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      h2 {
+        margin: 0;
+        padding: 10px 12px 6px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .stage {
+        position: relative;
+        height: min(66vh, 760px);
+        min-height: 340px;
+      }
+      #world {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: grab;
+        touch-action: none;
+      }
+      #inset {
+        position: absolute;
+        border: 2px solid #fff9;
+        border-radius: 6px;
+        pointer-events: none;
+      }
+      #inset span {
+        position: absolute;
+        left: 6px;
+        top: 4px;
+        font-size: 12px;
+        text-shadow:
+          0 0 4px #000,
+          0 0 2px #000;
+      }
+      .speech {
+        position: absolute;
+        left: 14px;
+        top: 12px;
+        pointer-events: none;
+        text-shadow: 0 1px 6px #000a;
+      }
+      #doing {
+        font-size: 15px;
+      }
+      #saying {
+        font-size: 30px;
+        font-weight: 700;
+        line-height: 1.15;
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+      }
+      #scrub {
+        flex: 1;
+        min-width: 160px;
+        accent-color: var(--said);
+      }
+      button,
+      select {
+        font: inherit;
+        color: var(--ink);
+        background: #1a2540;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 6px 12px;
+        cursor: pointer;
+      }
+      #clock {
+        color: var(--faint);
+        font-variant-numeric: tabular-nums;
+        min-width: 112px;
+      }
+      #chart {
+        display: block;
+        width: 100%;
+        height: 210px;
+        cursor: pointer;
+        touch-action: none;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        padding: 10px 12px 6px;
+        font-size: 12px;
+        color: var(--faint);
+      }
+      .legend i {
+        display: inline-block;
+        width: 16px;
+        height: 3px;
+        margin-right: 6px;
+        vertical-align: middle;
+        border-radius: 2px;
+      }
+      #eye {
+        display: block;
+        width: 100%;
+        height: min(390px, 44vh);
+      }
+      .side {
+        position: sticky;
+        top: 14px;
+        align-self: start;
+        max-height: calc(100vh - 28px);
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .left {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+      }
+      label {
+        display: block;
+        padding: 0 12px 10px;
+        color: var(--faint);
+        font-size: 12px;
+      }
+      .tryout {
+        display: grid;
+        grid-template-columns: 18px 1fr auto;
+        gap: 0 8px;
+        width: 100%;
+        text-align: left;
+        background: none;
+        border: 0;
+        border-top: 1px solid var(--line);
+        border-radius: 0;
+        padding: 7px 12px;
+      }
+      .tryout:hover,
+      .tryout.now {
+        background: #1a2540;
+      }
+      .answer {
+        grid-column: 2;
+        color: var(--faint);
+        font-size: 12px;
+      }
+      .score {
+        grid-column: 3;
+        grid-row: 1 / 3;
+        align-self: center;
+        font-variant-numeric: tabular-nums;
+      }
+      .side section {
+        flex: none;
+      }
+      #tryouts {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      }
+      .mind {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 12px;
+      }
+      #mind {
+        flex: none;
+        width: 130px;
+        height: 130px;
+      }
+      dl {
+        margin: 0;
+      }
+      dt {
+        color: var(--faint);
+        font-size: 12px;
+      }
+      dt i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        margin-right: 6px;
+        border-radius: 50%;
+      }
+      dd {
+        margin: 0 0 8px;
+        min-height: 24px;
+        font-size: 17px;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+      .fear {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 4px 12px;
+        color: var(--faint);
+        font-size: 12px;
+      }
+      .fear b {
+        flex: 1;
+        height: 8px;
+        border-radius: 4px;
+        overflow: hidden;
+        background: var(--line);
+      }
+      .fear i {
+        display: block;
+        height: 100%;
+        background: #ff6b6b;
+      }
+      .picker {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .picker button[aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--page);
+      }
+      body:not([data-flight="loose"]) [data-for="loose"],
+      body:not([data-flight="pushed"]) [data-for="pushed"] {
+        display: none;
+      }
+      body[data-flight="loose"] #chart {
+        height: 300px;
+      }
+      .gauge {
+        display: grid;
+        grid-template-columns: 120px 1fr;
+        align-items: center;
+        gap: 10px;
+        padding: 3px 12px;
+        font-size: 13px;
+      }
+      .gauge b {
+        position: relative;
+        height: 9px;
+        border-radius: 4px;
+        background: var(--line);
+      }
+      .gauge i {
+        display: block;
+        height: 100%;
+        border-radius: 4px;
+        background: var(--seen);
+      }
+      .gauge u {
+        position: absolute;
+        top: -3px;
+        width: 2px;
+        height: 15px;
+        background: var(--ink);
+      }
+      #brain i {
+        background: var(--said);
+      }
+      .gauge.now span {
+        font-weight: 700;
+      }
+      h3 {
+        margin: 0;
+        padding: 8px 12px 2px;
+        color: var(--faint);
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .good {
+        color: #3fbf7f;
+      }
+      .bad {
+        color: #ff6b6b;
+      }
+      .note {
+        margin: 0;
+        padding: 8px 12px 12px;
+        color: var(--faint);
+        font-size: 12px;
+      }
+      @media (max-width: 1000px) {
+        main {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .side {
+          position: static;
+          max-height: none;
+        }
+        .stage {
+          height: 56vh;
+        }
+        #saying {
+          font-size: 22px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="left">
+        <div class="picker">
+          <button data-pick="loose">Left alone in the meadow</button>
+          <button data-pick="pushed">Getting pushed around</button>
+        </div>
+        <section>
+          <div class="stage">
+            <canvas id="world"></canvas>
+            <div class="speech">
+              <div id="doing"></div>
+              <div id="saying"></div>
+            </div>
+            <div id="inset"><span>in front of it</span></div>
+          </div>
+          <div class="controls">
+            <button id="play">Pause</button>
+            <select id="pace" aria-label="Speed">
+              <option value="0.1">0.1x</option>
+              <option value="0.25">0.25x</option>
+              <option value="0.5">0.5x</option>
+              <option value="1" selected>1x</option>
+            </select>
+            <input id="scrub" type="range" min="0" step="0.02" value="0" aria-label="Time" />
+            <span id="clock"></span>
+          </div>
+        </section>
+        <section>
+          <div class="legend" data-for="loose">
+            <span><i style="background: var(--seen)"></i>its body</span>
+            <span><i style="background: var(--said)"></i>its brain cells</span>
+            <span>dashed: above this it does it</span>
+            <span>lighter stretches: sitting on something</span>
+          </div>
+          <div class="legend" data-for="pushed">
+            <span><i style="background: var(--seen)"></i>how it really moved</span>
+            <span><i style="background: var(--said)"></i>what its brain said</span>
+            <span>dashed: above this it jumps</span>
+          </div>
+          <canvas id="chart"></canvas>
+        </section>
+        <section data-for="loose">
+          <h2>What it did</h2>
+          <div id="deeds"></div>
+          <p class="note">{{RESULTS}}</p>
+        </section>
+        <section data-for="pushed">
+          <h2>Tryouts</h2>
+          <div id="tryouts"></div>
+          <p class="note">
+            Click one to watch it. The number on the right is how often the fly got it right over 20
+            different meadows. This one is an ordinary flight from the middle of the pack.
+          </p>
+        </section>
+      </div>
+      <div class="side">
+        <section>
+          <h2>What the fly sees</h2>
+          <canvas id="eye"></canvas>
+          <label
+            ><input id="arrows" type="checkbox" checked /> arrows: motion its brain feels</label
+          >
+        </section>
+        <section data-for="loose">
+          <h2>What it wants</h2>
+          <h3>its brain cells, white line: it does it</h3>
+          <div id="brain"></div>
+          <h3>its body, my simple rules</h3>
+          <div id="body"></div>
+          <h3>what goes into its brain</h3>
+          <div id="senses"></div>
+          <p class="note">
+            Two real fly brain maps run together: one for the eyes, one of the whole brain. The body
+            only turns the senses up or down: a hungry fly smells more, a tired one cares more about
+            things to land on. Landing, eating, leaving and turning happen when those brain cells
+            fire. Taking a shit is a body thing, no brain map has guts.
+          </p>
+          <p class="note">
+            What I made up: how loud a cell has to get before the body follows, the link from the
+            eyes to the whole brain, and a nose whose two sides differ far more than a real fly's.
+            About 400,000 of the brain's 15 million links are cut, because smells sent it into a fit
+            without that.
+          </p>
+        </section>
+        <section data-for="pushed">
+          <h2>What it's thinking</h2>
+          <div class="mind">
+            <canvas id="mind"></canvas>
+            <dl>
+              <dt><i style="background: var(--said)"></i>it feels</dt>
+              <dd id="feels"></dd>
+              <dt><i style="background: var(--plan)"></i>so it wants to</dt>
+              <dd id="plans"></dd>
+            </dl>
+          </div>
+          <div class="fear">
+            <span>big thing coming</span><b><i id="fear"></i></b>
+          </div>
+          <p class="note">
+            The feeling comes from the fly's brain. That brain only does eyes, so what to do about
+            it is a simple rule: steer against the push, jump away from big things.
+          </p>
+        </section>
+      </div>
+    </main>
+    <script type="application/json" id="body-data">
+      {{BODY}}
+    </script>
+    <script type="application/json" id="eye-data">
+      {{EYE}}
+    </script>
+    <script type="text/plain" id="loose-data">
+      {{LOOSE}}
+    </script>
+    <script type="text/plain" id="pushed-data">
+      {{PUSHED}}
+    </script>
+    <script>
+      "{{VIEW}}";
+    </script>
+  </body>
+</html>

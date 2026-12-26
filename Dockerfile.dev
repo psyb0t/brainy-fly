@@ -1,0 +1,49 @@
+# One image for every step: Python with torch on CUDA for the brains, node for the meadow.
+# It runs one-off build steps, not a service, so it has no healthcheck.
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS node
+FROM ghcr.io/astral-sh/uv:0.12.10@sha256:2bb3ebca0a796a155094a27773d290c4b074572e6107f171d88d086682fd2500 AS uv
+
+FROM psyb0t/torchbase:py3.12-torch2.14-latest-cu126
+
+ARG FLYVIS_COMMIT=0a69fa2fc8e1bfe1d837d722c252ab5f5d6fcbfa
+ARG FLYVIS_VERSION=1.2.0
+ARG PNPM_VERSION=10.34.10
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cu126
+ARG USER_ID=1000
+ARG GROUP_ID=1000
+
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl git shellcheck \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+COPY --from=uv /uv /usr/local/bin/uv
+
+ENV UV_PYTHON=/opt/torch-venv/bin/python \
+    UV_NO_CACHE=1 \
+    PYTHON=/opt/torch-venv/bin/python \
+    PATH=/opt/js/node_modules/.bin:/opt/torch-venv/bin:$PATH \
+    NODE_PATH=/opt/js/node_modules \
+    FLYVIS_ROOT_DIR=/work/data/flyvis \
+    PYTHONDONTWRITEBYTECODE=1
+
+COPY requirements.lock requirements-torch.lock /opt/python/
+RUN uv pip install --require-hashes --no-deps -r /opt/python/requirements.lock \
+    && uv pip install --require-hashes --no-deps --index-url "$TORCH_INDEX" \
+        -r /opt/python/requirements-torch.lock \
+    && SETUPTOOLS_SCM_PRETEND_VERSION="$FLYVIS_VERSION" uv pip install --no-deps \
+        "flyvis @ git+https://github.com/TuragaLab/flyvis@$FLYVIS_COMMIT"
+
+WORKDIR /opt/js
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN HOME=/tmp npx -y "pnpm@$PNPM_VERSION" install --frozen-lockfile --ignore-scripts \
+    && rm -rf /tmp/.npm /tmp/.cache /tmp/.local
+
+WORKDIR /work
+USER ${USER_ID}:${GROUP_ID}
+ENTRYPOINT []
+CMD ["bash"]
