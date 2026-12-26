@@ -52,6 +52,8 @@ The take-off threshold is the shakiest one. It was 900 Hz until I fixed the bugs
 - **Landing, jumping and eating** come from the whole brain's command cells crossing my thresholds. The readouts follow the senses well (0.98 for the jump command against sudden looming, 0.82 for eating against sugar, both correlations on senses the readout never saw), so the brain does pass these signals through.
 - **Being hungry, tired or full, and taking a shit** come from my timers alone.
 
+The trading page runs the same loop on a field of candlesticks, with market senses and trading rules in place of the meadow's. [candle-field.md](candle-field.md) marks its parts the same way.
+
 ## Files
 
 | File | What it does |

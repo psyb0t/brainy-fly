@@ -1,4 +1,5 @@
 // Play back the recorded flights: the 3D meadow, the fly's eye, and what its brains said.
+import { Candles } from "./candles.js";
 import { find } from "./canvas.js";
 import { Chart } from "./chart.js";
 import { EyeCanvas } from "./eye_canvas.js";
@@ -11,8 +12,10 @@ const SHORTCUT_SECONDS = 1;
 const LONGEST_FRAME = 0.1;
 // After a jump the fly takes its new pose at once, as if this long had passed.
 const JUMP_SECONDS = 1;
-const FLIGHTS = { loose: Loose, pushed: Pushed };
-const FIRST = "loose";
+const FLIGHTS = { loose: Loose, pushed: Pushed, candles: Candles };
+// The page shows the flights marked for it and opens on the first of them.
+const FIRST = document.querySelector(`[data-pick][data-on="${document.body.dataset.page}"]`).dataset
+  .pick;
 
 const player = { time: 0, isPlaying: true, pace: 1, hasJumped: false };
 const stage = new Stage(JSON.parse(find("body-data").textContent));
@@ -89,14 +92,17 @@ const draw = (now) => {
   const { recording } = current;
   const passed = player.isPlaying ? real * player.pace : 0;
   player.time = (player.time + passed) % recording.end;
-  const moment = recording.at(player.time);
+  // A flight in a live world moves the world and puts the fly in it for this moment.
+  const recorded = recording.at(player.time);
+  const moment = current.place?.(recorded) ?? recorded;
   stage.draw(moment, player.hasJumped ? JUMP_SECONDS : passed, real);
   player.hasJumped = false;
   eye.draw(recording, moment.step);
   chart.draw(player.time);
   current.show(moment);
   find("scrub").value = String(player.time);
-  find("clock").textContent = `${player.time.toFixed(1)} s of ${recording.length.toFixed(1)} s`;
+  find("clock").textContent =
+    current.clock?.(moment) ?? `${player.time.toFixed(1)} s of ${recording.length.toFixed(1)} s`;
 };
 
 listen();

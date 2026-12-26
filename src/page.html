@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>The fly in the meadow</title>
+    <title>{{TITLE}}</title>
     <style>
       :root {
         color-scheme: dark;
@@ -262,11 +262,46 @@
         color: var(--page);
       }
       body:not([data-flight="loose"]) [data-for="loose"],
-      body:not([data-flight="pushed"]) [data-for="pushed"] {
+      body:not([data-flight="pushed"]) [data-for="pushed"],
+      body:not([data-flight="candles"]) [data-for="candles"] {
         display: none;
+      }
+      body[data-page="meadow"] [data-on="trading"],
+      body[data-page="trading"] [data-on="meadow"] {
+        display: none;
+      }
+      .away {
+        margin-left: auto;
+        align-self: center;
+        color: var(--faint);
       }
       body[data-flight="loose"] #chart {
         height: 300px;
+      }
+      body[data-flight="candles"] #chart {
+        height: 320px;
+      }
+      #candle-brain i {
+        background: var(--said);
+      }
+      #candle-chart {
+        display: block;
+        width: 100%;
+        height: 380px;
+      }
+      #equity-chart {
+        display: block;
+        width: 100%;
+        height: 300px;
+      }
+      #final-chart {
+        display: block;
+        width: 100%;
+        height: 150px;
+      }
+      #candle-brain .gauge,
+      #candle-senses .gauge {
+        grid-template-columns: 200px 1fr;
       }
       .gauge {
         display: grid;
@@ -337,12 +372,15 @@
       }
     </style>
   </head>
-  <body>
+  <body data-page="{{PAGE}}">
     <main>
       <div class="left">
         <div class="picker">
-          <button data-pick="loose">Left alone in the meadow</button>
-          <button data-pick="pushed">Getting pushed around</button>
+          <button data-pick="loose" data-on="meadow">Left alone in the meadow</button>
+          <button data-pick="pushed" data-on="meadow">Getting pushed around</button>
+          <a class="away" href="trading.html" data-on="meadow">Watch it trade a market</a>
+          <button data-pick="candles" data-on="trading">Trade replay</button>
+          <a class="away" href="index.html" data-on="trading">Back to the meadow</a>
         </div>
         <section>
           <div class="stage">
@@ -365,6 +403,34 @@
             <span id="clock"></span>
           </div>
         </section>
+        <section data-for="candles">
+          <div class="legend">
+            <span><i style="background: #3fbf7f"></i>BUY, take profit</span>
+            <span><i style="background: #ff6b6b"></i>SELL, stop loss</span>
+            <span><i style="background: #8a6fd1"></i>200-bar average</span>
+            <span><i style="background: var(--said)"></i>price now</span>
+            <span>dashed with a cross: a closed trade, green won, red lost</span>
+          </div>
+          <canvas id="candle-chart"></canvas>
+        </section>
+        <section data-for="candles">
+          <h2>Equity: 10 flies against 100 coin flippers, same bars, same book</h2>
+          <div class="legend">
+            <span><i style="background: #ffffff"></i>the fly on screen</span>
+            <span><i style="background: #2fd07f"></i>the other 9 flies</span>
+            <span
+              ><i style="background: rgba(51, 140, 237, 0.5)"></i>coin flippers, P5 to P95
+              band</span
+            >
+            <span><i style="background: #ffd23f"></i>coin flippers, median</span>
+            <span>dotted: starting equity</span>
+          </div>
+          <canvas id="equity-chart"></canvas>
+          <h3>
+            where they ended: coin flippers (bars), flies (green ticks), the fly on screen (white)
+          </h3>
+          <canvas id="final-chart"></canvas>
+        </section>
         <section>
           <div class="legend" data-for="loose">
             <span><i style="background: var(--seen)"></i>its body</span>
@@ -377,12 +443,21 @@
             <span><i style="background: var(--said)"></i>what its brain said</span>
             <span>dashed: above this it jumps</span>
           </div>
+          <div class="legend" data-for="candles">
+            <span>dashed: signal threshold, from the brain's own last 120 bars</span>
+            <span>lighter stretches: a position is open</span>
+          </div>
           <canvas id="chart"></canvas>
         </section>
         <section data-for="loose">
           <h2>What it did</h2>
           <div id="deeds"></div>
           <p class="note">{{RESULTS}}</p>
+        </section>
+        <section data-for="candles">
+          <h2>Trade log</h2>
+          <div id="candle-trades"></div>
+          <p class="note">{{CANDLE_RESULTS}}</p>
         </section>
         <section data-for="pushed">
           <h2>Tryouts</h2>
@@ -395,7 +470,8 @@
       </div>
       <div class="side">
         <section>
-          <h2>What the fly sees</h2>
+          <h2 data-on="meadow">What the fly sees</h2>
+          <h2 data-on="trading">What the fly sees: the chart, looking back from now</h2>
           <canvas id="eye"></canvas>
           <label
             ><input id="arrows" type="checkbox" checked /> arrows: motion its brain feels</label
@@ -420,6 +496,27 @@
             eyes to the whole brain, and a nose whose two sides differ far more than a real fly's.
             About 400,000 of the brain's 15 million links are cut, because smells sent it into a fit
             without that.
+          </p>
+        </section>
+        <section data-for="candles">
+          <h2>What it's thinking about the trade</h2>
+          <h3>signals from its brain cells, white line: threshold</h3>
+          <div id="candle-brain"></div>
+          <h3>market inputs to its brain</h3>
+          <div id="candle-senses"></div>
+          <p class="note">
+            The fly hovers at the newest candle and looks back over the ones before it, so it never
+            sees what comes next. Pale candles rose, dark ones fell; heights are measured from the
+            price now. Its nose smells reasons to buy on the left and to sell on the right, from
+            four stochastics that all agree a move went too far. A busy bar blows a breeze, an open
+            trade tastes sweet in profit and bitter in loss.
+          </p>
+          <p class="note">
+            What I made up: every one of those senses, and the rule that a trade starts when the
+            landing cells get louder than they did in 98% of the last 120 bars and ends early when
+            the jump cells do. Its smell decides long or short. The stop, target, size and time
+            limit are a fixed book that also pays the spread, swaps and commission. The coin
+            flippers use the same book and trade about as often.
           </p>
         </section>
         <section data-for="pushed">
@@ -454,6 +551,9 @@
     </script>
     <script type="text/plain" id="pushed-data">
       {{PUSHED}}
+    </script>
+    <script type="text/plain" id="candles-data">
+      {{CANDLES}}
     </script>
     <script>
       "{{VIEW}}";

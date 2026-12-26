@@ -61,7 +61,13 @@ const TINTS = {
   vinegar: [1.45, 1.0, 0.35],
   strong: [3.2, 1.6, 0.5],
   dung: [2.3, 1.45, 0.75],
+  // Candles: the fly sees only how bright they are, people also see green and red.
+  rise: [0.62, 1.15, 0.78],
+  fall: [3.4, 1.05, 0.95],
+  wick: [1.0, 1.0, 1.05],
 };
+// A live world's things change every moment; these looks are laid out again each time it is drawn.
+const LIVE_LOOKS = ["wick", "rise", "fall"];
 const GROUND_TINT = [0.95, 1.12, 0.5];
 const WET = { roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.1 };
 const FINISHES = {
@@ -106,6 +112,9 @@ const SHAPES = {
   vinegar: () => new SphereGeometry(1, 40, 28),
   strong: () => new SphereGeometry(1, 40, 28),
   dung: () => new SphereGeometry(1, 28, 20),
+  rise: () => upright(new CylinderGeometry(1, 1, 1, 14)),
+  fall: () => upright(new CylinderGeometry(1, 1, 1, 14)),
+  wick: () => upright(new CylinderGeometry(1, 1, 1, 8)),
 };
 
 // The eye's ground texture with fine grain added, too small for the fly to make out.
@@ -176,7 +185,8 @@ export class Meadow {
 
   // Show another world. turds are what the fly drops there, each with its time.
   plant(world, turds = []) {
-    this.isOpen = Boolean(world.places);
+    this.isOpen = Boolean(world.places) || Boolean(world.isLive);
+    this.live = world.isLive ? world : null;
     this.dropTurds(turds);
     this.ground.material.map?.dispose();
     this.ground.material.map = paintGround(world);
@@ -189,13 +199,15 @@ export class Meadow {
       mesh.material.dispose();
       mesh.dispose();
     }
-    this.crowds = Object.keys(SHAPES).map((look) =>
-      this.crowd(
+    this.crowds = Object.keys(SHAPES).map((look) => ({
+      look,
+      ...this.crowd(
         world.things.filter((thing) => thing.look === look),
         SHAPES[look](),
         FINISHES[look],
+        this.live && LIVE_LOOKS.includes(look) ? world.things.length : 0,
       ),
-    );
+    }));
     const daisies = world.things.filter(({ look }) => look === "daisy");
     const hearts = this.crowd(daisies, SHAPES.daisy());
     hearts.isHeart = true;
@@ -216,13 +228,26 @@ export class Meadow {
     });
   }
 
-  crowd(things, geometry, finish) {
+  // room: how many things a live crowd can hold, 0 for a crowd that never changes.
+  crowd(things, geometry, finish, room = 0) {
     const paint = finish ? new MeshPhysicalMaterial(finish) : new MeshLambertMaterial();
-    const mesh = new InstancedMesh(geometry, paint, things.length);
+    const mesh = new InstancedMesh(geometry, paint, Math.max(room, things.length));
     mesh.frustumCulled = false;
+    mesh.count = things.length;
     things.forEach((thing, number) => mesh.setColorAt(number, paintOf(thing)));
     this.scene.add(mesh);
-    return { things, mesh, isHeart: false };
+    return { things, mesh, isHeart: false, isLive: room > 0 };
+  }
+
+  // Take a live world's things as they are now.
+  relay() {
+    for (const crowd of this.crowds) {
+      if (!crowd.isLive) continue;
+      crowd.things = this.live.things.filter((thing) => thing.look === crowd.look);
+      crowd.mesh.count = crowd.things.length;
+      crowd.things.forEach((thing, number) => crowd.mesh.setColorAt(number, paintOf(thing)));
+      if (crowd.mesh.instanceColor) crowd.mesh.instanceColor.needsUpdate = true;
+    }
   }
 
   // Move the meadow's repeating copies around the fly and lay down the plants in its way.
@@ -243,6 +268,7 @@ export class Meadow {
       this.ball.scale.setScalar(ball.radius);
       this.ball.material.color.setRGB(ball.shade, ball.shade, ball.shade, SRGBColorSpace);
     }
+    if (this.live) this.relay();
     const matrix = new Matrix4();
     const place = new Vector3();
     const size = new Vector3();

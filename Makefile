@@ -13,8 +13,10 @@ EYE := $(DATA)/eye
 NEAR := $(DATA)/near
 ANSWERS := $(DATA)/answers
 DAY := $(DATA)/day
+MARKET := $(DATA)/market
 BODY := $(DATA)/body/body.json
 PAGE := website/index.html
+TRADING_PAGE := website/trading.html
 IMAGE_STAMP := $(DATA)/.dev-image
 
 # The release-age gate for Python: nothing published after this moment is resolved.
@@ -37,13 +39,31 @@ DAY_SECONDS := 60
 FIRST_SEED := 1000
 FLIES := 16
 PORT := 8000
+# The market the candle field trades. Bars come from the market data API at MARKET_DATA_URL (set it
+# in .env, see .env.example), or from MARKET_FILE, a CSV or Parquet file, when that is set.
+MARKET_BROKER := roboforex-pro
+MARKET_SYMBOL := EURUSD
+MARKET_TIMEFRAME := H1
+MARKET_FROM := 2026-09-15
+MARKET_TO := 2026-11-30
+MARKET_FILE :=
+# Trading starts on this day; the warm-up bars before it set the brain's first levels.
+FIRST_TRADING_DAY := 2026-11-02
+WARM_BARS := 120
+TRADING_FLIES := 10
+COIN_FLIPS := 100
+TRADING_SEED := 1
+
+-include .env
+export MARKET_DATA_URL
 
 RUN_BASE := docker run --rm --init --user $(UID):$(GID) -e HOME=/tmp -v $(CURDIR):/work -w /work
 DEV_RUN := $(RUN_BASE) --network none $(DEV_IMAGE)
 DEV_RUN_GPU := $(RUN_BASE) --network none --gpus all $(DEV_IMAGE)
-DEV_RUN_NET := $(RUN_BASE) $(DEV_IMAGE)
+DEV_RUN_NET := $(RUN_BASE) -e MARKET_DATA_URL $(DEV_IMAGE)
 
-.PHONY: help dev-image shell pkg-lock fetch wiring eye near body answers days build test \
+.PHONY: help dev-image shell pkg-lock fetch wiring eye near body answers days market trades \
+	build test \
 	serve format lint lint-fix clean clean-all
 
 help: ## List supported operations
@@ -131,10 +151,31 @@ $(DAY)/day.json: src/record_day.js src/wanderer.js src/whole_gpu.js $(EYE)/fligh
 	$(DEV_RUN_GPU) node src/record_day.js $(EYE)/brain.json $(EYE)/calibration.json $(NEAR)/near.json \
 		$@ $(DAY_SECONDS) $(FIRST_SEED) $(FLIES)
 
-build: $(PAGE) ## Build everything and write the meadow page to website/index.html
+market: $(MARKET)/market.json ## Load the market's bars and costs and work out what the fly smells
 
-$(PAGE): src/assemble.js src/view.js src/page.html $(BODY) $(EYE)/flight.json $(DAY)/day.json
-	$(DEV_RUN) node src/assemble.js $(BODY) $(EYE)/flight.json $(DAY)/day.json $(DAY)/no-nose.json $@
+$(MARKET)/bars.npz: src/market_bars.py
+	mkdir -p $(MARKET)
+	$(if $(MARKET_FILE),$(DEV_RUN) python src/market_bars.py file $(MARKET_FILE) $@,\
+		$(DEV_RUN_NET) python src/market_bars.py api $(MARKET_BROKER) $(MARKET_SYMBOL) \
+		$(MARKET_TIMEFRAME) $(MARKET_FROM) $(MARKET_TO) $@)
+
+$(MARKET)/market.json: src/market_senses.py $(MARKET)/bars.npz
+	$(DEV_RUN) python src/market_senses.py $(MARKET)/bars.npz $(FIRST_TRADING_DAY) $(WARM_BARS) \
+		"$(MARKET_SYMBOL) $(MARKET_TIMEFRAME)" $@
+
+trades: $(MARKET)/trades.json ## Let flies and coin flippers trade the market with the same book
+
+$(MARKET)/trades.json: src/record_trades.js src/trader.js src/book.js src/candle_field.js \
+		src/whole_gpu.js $(EYE)/flight.json $(NEAR)/near.json $(WIRING)/readout.npz $(MARKET)/market.json
+	$(DEV_RUN_GPU) node src/record_trades.js $(EYE)/brain.json $(EYE)/calibration.json \
+		$(NEAR)/near.json $(MARKET)/market.json $@ $(TRADING_FLIES) $(COIN_FLIPS) $(TRADING_SEED)
+
+build: $(PAGE) $(TRADING_PAGE) ## Build everything and write the meadow and trading pages to website/
+
+$(PAGE) $(TRADING_PAGE) &: src/assemble.js src/view.js src/candles.js src/page.html $(BODY) \
+		$(EYE)/flight.json $(DAY)/day.json $(MARKET)/trades.json
+	$(DEV_RUN) node src/assemble.js $(BODY) $(EYE)/flight.json $(DAY)/day.json $(DAY)/no-nose.json \
+		$(MARKET)/trades.json $(PAGE) $(TRADING_PAGE)
 
 serve: $(IMAGE_STAMP) ## Serve website/ on http://127.0.0.1:8000
 	$(RUN_BASE) -p 127.0.0.1:$(PORT):$(PORT) $(DEV_IMAGE) python -m http.server $(PORT) -d website
@@ -152,7 +193,7 @@ lint-fix: format ## Format, then run every check
 	@$(MAKE) lint
 
 clean: ## Remove everything built from the downloads, keeping the downloads
-	rm -rf $(WIRING) $(EYE) $(NEAR) $(ANSWERS) $(DAY) $(DATA)/body src/kernel.generated.js
+	rm -rf $(WIRING) $(EYE) $(NEAR) $(ANSWERS) $(DAY) $(MARKET) $(DATA)/body src/kernel.generated.js
 
 clean-all: clean ## Also remove the downloads and the image stamp
 	rm -rf $(DATA)

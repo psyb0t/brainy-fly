@@ -1,6 +1,6 @@
 # Credits
 
-The meadow runs on other people's published work. If you use this repository in anything you publish, cite them, not me.
+The meadow and the trading page run on other people's published work. If you use this repository in anything you publish, cite them, not me.
 
 ## The whole brain
 
@@ -29,6 +29,11 @@ FlyWire, the whole-brain wiring map of an adult female fruit fly, version 783.
 Vaxenburg, R., Siwanowicz, I., Merel, J. et al. "Whole-body physics simulation of fruit fly locomotion." Nature (2025).
 
 - Code and model: https://github.com/TuragaLab/flybody at commit `d015e9bfe441bd90ae431bac24c55cb74bdbce26`, Apache 2.0 license. The page draws a thinned copy of its meshes.
+
+## The trading page
+
+- The EURUSD hourly bars, spreads, swaps and commission on the trading page are the broker RoboForex's, read from my own market data service. `make market` rebuilds them from any service with the same endpoints, or from a CSV or Parquet file.
+- Reading four stochastics, (9,3), (14,3), (40,4) and (60,10), together for oversold and overbought, and the 36-bar time stop, follow John Kurisko's quad stochastic setup.
 
 ## Libraries
 

@@ -60,7 +60,7 @@ export class Recording {
       ...Object.fromEntries(values),
       time,
       step,
-      state: states[step],
+      state: states?.[step],
       tryout: tryouts?.[step],
       ball: ball && { x, y, z, shade, radius: 1 },
     };

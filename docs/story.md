@@ -88,6 +88,12 @@ The bugs had been making the fly look smarter than it is. The readout of the sme
 
 The fix also moved the brain's overall activity, so I had to move the take-off threshold from 900 Hz to 300 Hz to keep standing flies from never leaving. Numbers like that, which I set by hand, are listed in [how-it-works.md](how-it-works.md).
 
+## The fly trades a market
+
+Then I put the same two brains in a field of candlesticks and let them trade. The market goes in through senses I made up: a smell for oversold and overbought, a breeze for busy bars, sugar and bitter for an open trade's profit and loss. The fly goes in when its landing cells get loud and gets out when its jump cells do. My first try never traded at all: the whole brain bursts for its first second, and that burst set levels the cells never reached again. Measuring the levels over the last 120 bars instead, without the burst, fixed it.
+
+On a month of EURUSD with real costs, ten flies ended between 9285 and 10595 from 10000, inside the spread of 100 coin flippers with the same book. No edge, which is what I expected from brains that have never seen a chart. [candle-field.md](candle-field.md) has the details.
+
 ## Where it ended up
 
 Both brains are real in the sense that matters. The eye is the published trained model, and the whole brain reproduces its authors' test to 0.999 on their wiring. But neither drives the body directly. Between them and the fly sit readouts I fitted and thresholds I picked.
