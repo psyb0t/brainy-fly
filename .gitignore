@@ -12,3 +12,6 @@ CODEX.local.md
 .env
 git-update.sh
 git-update.sh.debot
+.tutorial-video/
+.thumbnails/
+.psyb0t-post/

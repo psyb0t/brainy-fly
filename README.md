@@ -2,7 +2,11 @@
 
 A fruit fly flies around a 3D meadow, and two published models of real fly brains decide part of what it does. One is a trained model of the fly's eye. The other simulates the fly's whole brain, wired cell by cell the way the real one is. On a second page the same fly trades a month of EURUSD against coin flippers. The rest is code I wrote, and this repository says which part is which.
 
-Open `website/index.html` in a browser to watch it in the meadow, or `website/trading.html` to watch it trade a market. Each is one file and works offline.
+Watch it in the meadow at https://psyb0t.github.io/brainy-fly/ and trading a market at https://psyb0t.github.io/brainy-fly/trading.html.
+
+The video walks through both pages, the papers behind the two brains and the trading results:
+
+[![I plugged two fruit fly brain models into a 3D fly, then let it trade EURUSD](https://img.youtube.com/vi/0KGDwQEwtXE/maxresdefault.jpg)](https://www.youtube.com/watch?v=0KGDwQEwtXE)
 
 ## What you see
 
