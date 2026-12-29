@@ -11,7 +11,7 @@ A fruit fly in a 3D meadow, steered partly by two published fly brain models: th
 - Meadow and body: `src/world.js` (rays into the eye), `src/wanderer.js` (the fly left alone), `src/pilot.js` (the pushed-around flight).
 - Page: `src/assemble.js` bundles `src/view.js` and the recordings into `src/page.html`.
 
-Data flow: published downloads (`data/upstream`) -> prepared wiring and readouts (`data/wiring`, `data/eye`, `data/near`) -> recorded flights (`data/day`, `data/eye/flight.json`) -> `website/index.html`. Market bars and costs (`data/market/bars.npz`, `market.json`) -> recorded trades (`data/market/trades.json`) -> `website/trading.html`.
+Data flow: published downloads (`data/upstream`) -> prepared wiring and readouts (`data/wiring`, `data/eye`, `data/near`) -> recorded flights (`data/day`, `data/eye/flight.json`) -> `website/index.html`. A market directory (`bars.csv` and `terms.json` from `MARKET_DIR`, or `data/market/api` from the market data API) -> senses and costs (`data/market/market.json`) -> recorded trades (`data/market/trades.json`) -> `website/trading.html`.
 
 The node recorders talk to the Python brains through `src/gpu_server.js`: 32-bit floats over a subprocess's stdin and stdout, one step at a time.
 

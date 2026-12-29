@@ -4,6 +4,7 @@
 "use strict";
 
 const { readFileSync, writeFileSync } = require("node:fs");
+const { GpuMeter } = require("./gpu_meter.js");
 const { GpuBrain } = require("./gpu.js");
 const { OpenMeadow } = require("./places.js");
 const wanderer = require("./wanderer.js");
@@ -81,6 +82,7 @@ async function main() {
   });
   const eyes = new GpuBrain(FLY, all.length, eye.columns);
   const whole = new WholeBrain(all.length);
+  const meter = new GpuMeter();
   let senses = all.map(() => ({}));
   const total = Math.round(Number(seconds) / wanderer.STEP_SECONDS);
   const begin = performance.now();
@@ -90,6 +92,7 @@ async function main() {
       eyes.step(all.map((fly) => fly.fly())),
       whole.step(senses),
     ]);
+    meter.tick();
     senses = all.map((fly, number) => fly.feel(seen[number]));
     all.forEach((fly, number) => {
       fly.act(answers[number]);
@@ -101,6 +104,7 @@ async function main() {
   }
   eyes.stop();
   whole.stop();
+  const gpu = meter.stop();
   for (const { events, seed } of all) {
     const story = events.map(({ time, what, about }) => `${time.toFixed(1)} ${what} ${about}`);
     console.log(`${seed}: ${story.join(", ")}`);
@@ -122,6 +126,7 @@ async function main() {
     light: packed(steps, "light"),
     right: packed(steps, "right"),
     up: packed(steps, "up"),
+    gpu,
   };
   writeFileSync(target, JSON.stringify(day));
 }

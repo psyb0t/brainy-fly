@@ -16,7 +16,7 @@ The meadow page plays back two recorded flights, and the trading page a third.
 - **Getting pushed around.** Gusts shove the fly and balls fly at it. Its eye brain notices the drift and the fly steers back. When a ball comes at it, it jumps out of the way.
 - **Trading a market**, on its own page. The fly hovers among a month of hourly EURUSD candles and its brains decide when to open and close trades. A fixed book pays the spread, swaps and commission, and 100 coin flippers trade the same bars with the same book for comparison. In the run on the page, the ten flies ended the month between 9285 and 10595 from 10000, and the coin flippers between 8831 and 11152 with 10074 in the middle. The fly shown, the middle one of the ten, did better than 65 of the 100 coin flippers. That's chance, not skill. [docs/candle-field.md](docs/candle-field.md) explains what the brain decides and what I made up.
 
-Next to the 3D view you see the picture on the fly's eye, how hard each sense drives the brain, which brain cells fire, and the moment the body follows them.
+Next to the 3D view you see the picture on the fly's eye, how hard each sense drives the brain, which brain cells fire, and the moment the body follows them. Below the eye, the GPU that ran the brains while the flight was recorded: its power draw, temperature, how busy it was, its memory and the energy used up to that moment, read every half second.
 
 ## Honest status
 
@@ -38,7 +38,7 @@ cd brainy-fly
 make build
 ```
 
-`make build` downloads the authors' model and the fly wiring data, prepares the wiring, calibrates the eye, records the flights and writes `website/index.html` and `website/trading.html`. Every step writes into `data/` and only runs again when its inputs change. The trading flight needs market bars. Copy `.env.example` to `.env` and set `MARKET_DATA_URL` to a market data API, or pass `MARKET_FILE=bars.csv` with columns time, open, high, low and close.
+`make build` downloads the authors' model and the fly wiring data, prepares the wiring, calibrates the eye, records the flights and writes `website/index.html` and `website/trading.html`. Every step writes into `data/` and only runs again when its inputs change. The trading flight needs a market: bars with every cost per bar, and the account they are traded on, so the flies start from its balance, trade its lot sizes, get refused when the margin runs short and get stopped out. Pass `MARKET_DIR` with a market directory in the [market format](docs/candle-field.md#the-market-format), a `bars.csv` and a `terms.json` that any platform's exporter or a script can write. Or copy `.env.example` to `.env` and set `MARKET_DATA_URL` to a market data API, and `make market` writes the directory from it.
 
 | Command | What it does |
 | --- | --- |
@@ -49,13 +49,30 @@ make build
 | `make near` | Learn how the eye's motion cells tell that something is close |
 | `make answers` | Feed the whole brain random senses, record what it does and fit the readout |
 | `make days` | Record the sixteen flies, with and without a nose |
-| `make market` | Load a market's bars and costs from the market data API at `MARKET_DATA_URL` in `.env` (see `.env.example`), or from `MARKET_FILE` |
+| `make market` | Read the market directory at `MARKET_DIR`, or write one from the market data API at `MARKET_DATA_URL` in `.env` (see `.env.example`) |
+| `make market-check` | Check a market directory and print what it holds |
 | `make trades` | Record ten flies and 100 coin flippers trading that market |
 | `make build` | All of the above, then the page |
 | `make serve` | Serve `website/` on http://127.0.0.1:8000 |
 | `make lint`, `make format` | Check or fix the Python, JavaScript and shell sources |
+| `make image` | Build the `brainy-fly` image: the prepared models with the code on top |
 
 `make help` lists every target. The meadows and flies come from seeds, so `make days FIRST_SEED=2000` records sixteen different flies.
+
+### Run it from the image
+
+`make image` prepares every model (the steps above up to `make answers`) and builds a `brainy-fly` image that holds them with the code. The models sit in their own layers below the code, so `make image` after a code change rebuilds only the top layer. The image runs any target that works from the prepared models. Give it the target and its variables, as you would give them to `make`:
+
+```bash
+mkdir -p market
+docker run --rm --gpus all -e MARKET_DATA_URL \
+  -v "$PWD/market:/work/data/market" \
+  brainy-fly trades \
+  MARKET_SYMBOL=EURUSD MARKET_TIMEFRAME=M5 \
+  MARKET_FROM=2026-11-02 MARKET_TO=2026-11-30 FIRST_TRADING_DAY=2026-11-09
+```
+
+That writes the API's market directory, the senses and `trades.json` into `market/`. For a market directory of your own, mount it read-only with `-v <market directory>:/market:ro` and pass `MARKET_DIR=/market`. Mount `/work/website` to keep the pages `build` writes. With no target the image prints `make help`. The image never remakes the prepared models, because it holds none of the downloads they come from; run `make image` on the host for that. It runs as the user who ran `make image`, so the directories you mount must be writable by that user.
 
 ## Layout
 

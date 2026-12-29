@@ -41,7 +41,7 @@ The book is the same for the flies and the coin flippers. *Mine.*
 
 | What | Value |
 | --- | --- |
-| Starting money | 10000 |
+| Starting money | the account's balance from the market directory, 10000 from the API |
 | Risked per trade | 1% of the money at the stop |
 | Stop | 1.5 ATR from the entry |
 | Target | 2R |
@@ -50,16 +50,82 @@ The book is the same for the flies and the coin flippers. *Mine.*
 
 When a bar reaches both the stop and the target, the stop counts. A bar that opens past a level fills at its open. Longs buy at the ask and sell at the bid; shorts the other way round. The bid is the bar's price and the ask is the bid plus the spread.
 
-### What it costs
+The book trades the account the market directory gives it:
 
-The market data API keeps each symbol's trading costs, and the book charges every one of them that applies:
+- It starts from the account's balance and counts money in the account's currency.
+- Trade sizes are whole lot steps, rounded down, never more than the largest lot or the volume limit. A trade whose smallest lot would risk more than 1% is not taken.
+- A trade is refused when the money left after its commission cannot hold its margin. `make trades` prints how many each trader had refused.
+- It charges every cost of every bar: commission on each fill, the opening charge, and the swaps and holding charges of each bar a trade is held into.
+- With a stop out, the book checks it at every bar's open. If the money with the open trade valued there falls under it (a share of the margin held, or an amount of money), the trade closes at that price and the account trades nothing more, the way a stop out ends a backtest. `make trades` prints when each fly was stopped out, at what margin level and with how much left. A platform may check more often than once a bar, so on long bars a stop out can come later than there, or not at all when the price comes back within the bar.
+
+## The market format
+
+The flies trade a market directory: `bars.csv` and `terms.json`. Nothing in it belongs to one trading platform. Whatever writes it, an exporter of a platform's backtest, of an exchange or a script, works out every cost per bar, and the book only charges them. `make market-check MARKET_DIR=<directory>` checks one and prints what it holds.
+
+`bars.csv` has one row per bar, oldest first:
+
+| Column | Needed | What it is |
+| --- | --- | --- |
+| `time` | yes | The bar's open, UTC, in seconds or as an ISO 8601 time |
+| `open`, `high`, `low`, `close` | yes | Bid prices |
+| `volume` | no | Tick or real volume; 0 when missing |
+| `spread` | no | The ask minus the bid, in price units; 0 when missing |
+| `commission` | no | Account money per lot, on every fill |
+| `commission_part` | no | A share of each fill's value, on every fill, such as 0.00055 for 0.055% |
+| `open_long_part`, `open_short_part` | no | A share of the trade's value when it opens, such as an exchange's margin opening fee |
+| `swap_long`, `swap_short` | no | Account money per lot, on each bar a trade is held into: the swaps of every night since the bar before, triple nights included |
+| `hold_long_part`, `hold_short_part` | no | A share of the trade's opening value, on each bar it is held into, such as an exchange's margin rollover or a swap on the opening price |
+| `rate_<CUR>_bid`, `rate_<CUR>_ask` | when the account does not count in CUR | Account money for one unit of CUR at the bar's open, for each currency the profit or the margin is in |
+
+Every cost is positive when the trader pays it and negative when the trader is paid. A cost column that is missing is 0 on every bar. A value in another currency, a fill's value or a margin, converts through the cross rate: a gain at its bid, a loss or a charge at its ask.
+
+`terms.json`:
+
+```json
+{
+  "name": "EURUSD M5",
+  "trading_from": "2026-11-02T00:00:00Z",
+  "account": {
+    "currency": "USD",
+    "balance": 10000,
+    "leverage": 100,
+    "digits": 2,
+    "stop_out": { "kind": "margin_percent", "level": 50 }
+  },
+  "instrument": {
+    "symbol": "EURUSD",
+    "digits": 5,
+    "contract_size": 100000,
+    "profit_currency": "USD",
+    "margin_currency": "EUR",
+    "lots": { "min": 0.01, "step": 0.01, "max": 100, "limit": null },
+    "margin": {
+      "uses_price": false,
+      "uses_leverage": true,
+      "rates": {
+        "long": { "open": 1, "hold": 1 },
+        "short": { "open": 1, "hold": 1 }
+      }
+    }
+  }
+}
+```
+
+- `name` and `trading_from` are optional: the market's name on the page, and when trading starts. The bars before it are the warm-up.
+- `account.stop_out` is `null` for none, or a `kind` of `margin_percent` (equity as a percent of the margin held) or `money`, with its `level`. `account.digits` rounds the balance after each trade, 2 when missing.
+- `instrument.digits` is the number of price decimals the chart shows. `lots.limit` caps the lots of one trade, `null` for none.
+- The margin of one lot is the contract size, times the price when `uses_price` is true, divided by the leverage when `uses_leverage` is true, times the side's rate, in `margin_currency`. `open` is the rate for opening a trade and `hold` the rate for keeping one open, used for the stop out. A platform's contract types are combinations of these: a forex pair holds the contract size over the leverage, a CFD the contract's value, a leveraged CFD its value over the leverage.
+
+### From the market data API
+
+Without `MARKET_DIR`, `make market` writes a market directory from the market data API. The API keeps each symbol's trading costs by day, and `src/market_api.py` turns every one of them that applies into per-bar costs:
 
 - **Spread**, from each bar's recorded spread. Bars with no spread recorded get that month's estimate from the API.
-- **Swaps**, in points per lot for every night a trade is held over the broker's midnight (22:00 UTC). None on weekends, triple on the broker's triple-swap day. Swap terms are recorded only from the day the API began keeping them, so earlier bars borrow the first record; `make market` prints how many bars did.
+- **Swaps**, for every night a trade is held over the broker's midnight, taken as 22:00 UTC. Each midnight counts as the weekday of the broker day it ends: none for Saturday and Sunday, triple for the broker's triple-swap day. The swap mode says how to read the rate: points per lot, money per lot in the profit currency, or a yearly percentage of the price (the current price, or the price the trade opened at), spread over 360 days. Swap terms are recorded only from the day the API began keeping them, so earlier bars borrow the first record; `make market` prints how many bars did.
 - **Commission**, per lot per side, from the broker's measured commission records. Days without a record borrow the last record before them, or the first one when there is none before.
 - **Exchange fees**, for crypto exchanges: the taker fee on each side, plus the margin fee for opening and every 4 hours a short is open.
 
-A CSV or Parquet file carries no costs, so with one the book charges only the spread.
+The API keeps no account, so the account comes from `MARKET_DEPOSIT`, `MARKET_LEVERAGE`, `MARKET_LOTS` and `MARKET_STOP_OUT`. It counts in the symbol's profit currency, and a trade holds its value over the leverage as margin.
 
 ## The coin flippers
 
@@ -67,7 +133,7 @@ Each coin flipper starts with the same money and trades the same bars with the s
 
 ## What came of it
 
-The run on the page traded EURUSD hourly bars from 2 to 30 November 2026, 504 bars after a 120-bar warm-up, with the broker's spread, swaps and commission.
+The run on the page traded EURUSD hourly bars from 2 to 30 November 2026, 504 bars after a 120-bar warm-up, with the broker's spread, swaps and commission. It was recorded before the book traded whole lots with margin and a stop out, so the next `make build` will move these numbers a little.
 
 | Who | Trades | Money at the end, from 10000 |
 | --- | --- | --- |
@@ -80,9 +146,15 @@ The flies landed inside the coin flippers' spread, so a month of one market show
 
 ## Running it
 
-`make market` loads the bars and costs and works out the senses; `make trades` records the flies and coin flippers. Both are part of `make build`.
+`make market` reads the market directory and works out the senses; `make trades` records the flies and coin flippers. Both are part of `make build`.
 
-The market data API's address goes in `.env` as `MARKET_DATA_URL` (see `.env.example`). The API serves the bars at `/v1/brokers/{broker}/symbols/{symbol}/bars` and the costs at `/v1/brokers/{broker}/symbols/{symbol}/costs`. Without an API, point `MARKET_FILE` at a CSV or Parquet file with the columns time, open, high, low and close.
+`MARKET_DIR` names a market directory to trade. Its `trading_from` sets the first trading day, or pass `FIRST_TRADING_DAY`:
+
+```bash
+make trades MARKET_DIR=/path/to/market
+```
+
+Without `MARKET_DIR`, the bars and costs come from the market data API. Its address goes in `.env` as `MARKET_DATA_URL` (see `.env.example`). The API serves the bars at `/v1/brokers/{broker}/symbols/{symbol}/bars` and the costs at `/v1/brokers/{broker}/symbols/{symbol}/costs`.
 
 ```bash
 make trades \
@@ -94,10 +166,14 @@ make trades \
 
 | Variable | Default | What it is |
 | --- | --- | --- |
+| `MARKET_DIR` | empty | A market directory to trade instead of the API's |
 | `MARKET_BROKER`, `MARKET_SYMBOL`, `MARKET_TIMEFRAME` | roboforex-pro, EURUSD, H1 | Which bars to load from the API |
-| `MARKET_FROM`, `MARKET_TO` | 2026-09-15, 2026-11-30 | The days to load, warm-up included |
-| `MARKET_FILE` | empty | A CSV or Parquet file to use instead of the API |
-| `FIRST_TRADING_DAY` | 2026-11-02 | Trading starts here; the bars before it are for the averages and the warm-up |
+| `MARKET_FROM`, `MARKET_TO` | 2026-09-15, 2026-11-30 | The days to load from the API, warm-up included |
+| `MARKET_DEPOSIT`, `MARKET_LEVERAGE` | 10000, 100 | The API account's balance and leverage |
+| `MARKET_LOTS` | 0.01 0.01 100 | The API account's smallest lot, lot step and largest lot |
+| `MARKET_STOP_OUT` | 50 | The API account's stop out, as a margin level in percent; 0 for none |
+| `FIRST_TRADING_DAY` | 2026-11-02, or `terms` with `MARKET_DIR` | Trading starts here; the bars before it are for the averages and the warm-up. `terms` takes `trading_from` |
+| `MARKET_NAME` | `MARKET_SYMBOL MARKET_TIMEFRAME`, or `terms` with `MARKET_DIR` | The market's name on the page; `terms` takes the terms' name, or the symbol |
 | `WARM_BARS` | 120 | How many bars before trading the brain's levels learn from |
 | `TRADING_FLIES`, `COIN_FLIPS`, `TRADING_SEED` | 10, 100, 1 | How many of each, and the first fly's seed |
 
@@ -105,8 +181,9 @@ make trades \
 
 | File | What it does |
 | --- | --- |
-| `src/market_bars.py` | Loads bars and costs from the API or a file |
-| `src/market_senses.py` | ATR, the 200-bar average, the four stochastics, the reasons to buy and sell, the volume, and the costs per bar |
+| `src/market_format.py` | Reads and checks a market directory |
+| `src/market_api.py` | Writes a market directory from the market data API, with every cost per bar |
+| `src/market_senses.py` | ATR, the 200-bar average, the four stochastics, the reasons to buy and sell and the volume, with the account and the costs for the book |
 | `src/candle_field.js` | The candles as a world the eye can see |
 | `src/trader.js` | Senses in, decisions out, for one fly |
 | `src/book.js` | Positions, stops, targets and costs |

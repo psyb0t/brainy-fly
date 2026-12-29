@@ -4,6 +4,7 @@
 "use strict";
 
 const { readFileSync, writeFileSync } = require("node:fs");
+const { GpuMeter } = require("./gpu_meter.js");
 const { GpuBrain } = require("./gpu.js");
 const { BRAIN_STEP_SECONDS, CLEAR_MOTION, LOOM_LEVEL, Pilot, TRYOUTS } = require("./pilot.js");
 const { Eye } = require("./world.js");
@@ -77,6 +78,7 @@ async function flyAll() {
     beginAt: LEAD_IN_SECONDS,
   }));
   const brain = new GpuBrain(FLY, MEADOWS, eye.columns);
+  const meter = new GpuMeter();
   const isDone = (flight) =>
     flight.verdicts.length === TRYOUTS.length && pilots[0].time >= flight.beginAt;
   while (!flights.every(isDone)) {
@@ -87,6 +89,7 @@ async function flyAll() {
       flight.next += 1;
     });
     const heard = await brain.step(pilots.map((pilot) => pilot.fly()));
+    meter.tick();
     pilots.forEach((pilot, number) => {
       const verdict = pilot.hear(heard[number]);
       flights[number].steps.push(snapshot(pilot));
@@ -96,7 +99,7 @@ async function flyAll() {
     });
   }
   brain.stop();
-  return flights;
+  return { flights, gpu: meter.stop() };
 }
 
 // The flight whose number of right answers is in the middle, so the page shows an ordinary one.
@@ -108,7 +111,7 @@ const ordinary = (flights) => {
 async function main() {
   await checkBrain();
   const begin = performance.now();
-  const flights = await flyAll();
+  const { flights, gpu } = await flyAll();
   const { seed, steps, verdicts } = ordinary(flights);
   const took = (performance.now() - begin) / 1000;
   console.log(`${MEADOWS} flights of ${steps.length} steps in ${took.toFixed(0)} s, kept ${seed}`);
@@ -138,6 +141,7 @@ async function main() {
     light: packed(steps, "light"),
     right: packed(steps, "right"),
     up: packed(steps, "up"),
+    gpu,
   };
   writeFileSync(target, JSON.stringify(flight));
 }

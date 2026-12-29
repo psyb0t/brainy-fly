@@ -3,6 +3,7 @@ import { Candles } from "./candles.js";
 import { find } from "./canvas.js";
 import { Chart } from "./chart.js";
 import { EyeCanvas } from "./eye_canvas.js";
+import { GpuPanel } from "./gpu_panel.js";
 import { Loose } from "./loose.js";
 import { Pushed } from "./pushed.js";
 import { Recording, unpack } from "./recording.js";
@@ -21,6 +22,7 @@ const player = { time: 0, isPlaying: true, pace: 1, hasJumped: false };
 const stage = new Stage(JSON.parse(find("body-data").textContent));
 const eye = new EyeCanvas(JSON.parse(find("eye-data").textContent));
 const chart = new Chart();
+const gpu = new GpuPanel();
 const opened = {};
 let current = null;
 
@@ -100,6 +102,7 @@ const draw = (now) => {
   eye.draw(recording, moment.step);
   chart.draw(player.time);
   current.show(moment);
+  gpu.show(recording, recorded.step);
   find("scrub").value = String(player.time);
   find("clock").textContent =
     current.clock?.(moment) ?? `${player.time.toFixed(1)} s of ${recording.length.toFixed(1)} s`;

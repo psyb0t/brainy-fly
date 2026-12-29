@@ -2,7 +2,6 @@
 // flippers as a shaded band from their 5th to their 95th percentile with their median dashed, each
 // fly as its own line, the fly the page plays in thick white, and a histogram of where they all
 // ended. Every curve has one value per trading bar.
-import { SETTINGS } from "./book.js";
 import { COLORS, find, sizeCanvas } from "./canvas.js";
 
 const AXIS_WIDTH = 64;
@@ -42,6 +41,8 @@ const quantile = (sorted, part) => {
 export class EquityChart {
   constructor(saved) {
     this.saved = saved;
+    // Every trader starts from the account's balance.
+    this.start = saved.startEquity;
     this.canvas = find("equity-chart");
     this.finals = find("final-chart");
     const { equity, flies, seed, coins } = saved;
@@ -107,7 +108,7 @@ export class EquityChart {
       pen.setLineDash([]);
     };
     curve(
-      lower.map(() => SETTINGS.startEquity),
+      lower.map(() => this.start),
       COLOR.start,
       1,
       [2, 4],
@@ -168,7 +169,7 @@ export class EquityChart {
       pen.fillRect(x(money) - 1, TOP_GAP, 2, plot.height * TICK_HEIGHT);
     });
     const marks = [
-      { money: SETTINGS.startEquity, color: COLOR.start, dashes: [2, 4] },
+      { money: this.start, color: COLOR.start, dashes: [2, 4] },
       {
         money: quantile(
           coinFinals.toSorted((one, other) => one - other),

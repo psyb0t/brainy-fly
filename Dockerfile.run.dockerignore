@@ -1,0 +1,19 @@
+# The brainy-fly image takes the prepared models and the code: never the raw downloads, the
+# recordings, Git metadata, local settings or agent files.
+*
+!data/flyvis
+!data/wiring/calmed.npz
+!data/wiring/groups.npz
+!data/wiring/readout.npz
+!data/body
+!data/eye/brain.json
+!data/eye/brain-check.json
+!data/eye/calibration.json
+!data/eye/flight.json
+!data/near/near.json
+!Makefile
+!ruff.toml
+!.prettierrc.json
+!scripts
+!src
+**/__pycache__

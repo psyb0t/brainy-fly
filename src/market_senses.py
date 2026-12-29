@@ -1,23 +1,30 @@
-"""Turn bars into what the fly smells in the candle field, for every bar.
+"""Turn a market directory into what the fly smells in the candle field, for every bar.
 
-Usage: market_senses.py <bars.npz> <first trading day YYYY-MM-DD> <warm-up bars> <name> <market.json>
+Usage: market_senses.py <market directory> <first trading day YYYY-MM-DD, or terms> <warm-up bars>
+<name, or terms> <market.json>
+
+The market directory is the format market_format.py reads: bars.csv and terms.json. "terms" as
+the first trading day starts trading at the terms' trading_from, and "terms" as the name takes the
+terms' name, or the symbol when there is none.
 
 Everything is measured in ATRs or on the stochastics' 0 to 100 scale, so the same numbers mean the
 same thing on any symbol and timeframe. Each value of a bar is known once that bar has closed. The
 output starts <warm-up bars> before the first trading day; the fly watches those without trading
 to learn how loud its own brain cells get.
 
-When the bars come with the market data API's costs, every bar also gets what trading costs on its
-day: swaps, commission per lot and side, the exchange's taker fee and margin fees. A day the API
-has no record for takes the nearest record, and the script prints how many trading bars did. A bar
-without a spread takes the API's spread estimate for its month.
+The output also carries the account and the instrument from the terms, every bar's costs and the
+cross rates, for book.js to trade with.
 """
 
 import json
 import sys
 from datetime import UTC, datetime
+from pathlib import Path
 
 import numpy as np
+import pandas as pd
+
+from market_format import COST_COLUMNS, foreign_currencies, rate_columns, read_market, seconds
 
 ATR_LENGTH = 14
 TREND_LENGTH = 200
@@ -32,11 +39,8 @@ MIDDLE = 50.0
 TREND_ATRS = 2.0
 DECIMALS = 5
 COST_DECIMALS = 10
-# MT5's SYMBOL_SWAP_MODE_POINTS: swaps in points per lot and night, the only mode the book charges.
-SWAP_IN_POINTS = 1
-# Fees and commissions come as percentages and round trips; the book charges parts per side.
-PERCENT = 100.0
-SIDES_PER_TRADE = 2
+# A first trading day or a name of "terms" takes it from terms.json.
+FROM_TERMS = "terms"
 
 
 def moving_average(values: np.ndarray, length: int) -> np.ndarray:
@@ -89,98 +93,46 @@ def senses(bars: dict) -> dict:
     }
 
 
-def day_of(time: int) -> str:
-    return datetime.fromtimestamp(time, UTC).strftime("%Y-%m-%d")
+def camel(name: str) -> str:
+    head, *rest = name.split("_")
+    return head + "".join(word.title() for word in rest)
 
 
-def covers(record: dict, day: str, first: str, last: str) -> bool:
-    return record[first] <= day and (record.get(last) is None or day <= record[last])
+def first_trading_time(first_day: str, terms: dict) -> int:
+    if first_day != FROM_TERMS:
+        return int(datetime.strptime(first_day, "%Y-%m-%d").replace(tzinfo=UTC).timestamp())
+    if "trading_from" not in terms:
+        raise SystemExit(f'"{FROM_TERMS}" as the first trading day needs trading_from in terms')
+    return int(seconds(pd.Series([terms["trading_from"]])).iloc[0])
 
 
-def nearest(records: list, day: str, first: str, last: str) -> tuple[dict | None, bool]:
-    """The record in force on day, else the last one before it, else the first one after it."""
-    if not records:
-        return None, True
-    for record in records:
-        if covers(record, day, first, last):
-            return record, True
-    earlier = [record for record in records if record[first] <= day]
-    return (earlier[-1] if earlier else records[0]), False
+def market_costs(frame: pd.DataFrame, terms: dict, start: int) -> dict:
+    """The account, the instrument, every bar's costs and the cross rates, from bar start on."""
 
+    def kept(name: str) -> list:
+        return np.round(frame[name].to_numpy(float)[start:], COST_DECIMALS).tolist()
 
-def commission_on(commissions: list, day: str) -> tuple[dict | None, bool]:
-    if not commissions:
-        return None, True
-    earlier = [entry for entry in commissions if entry["day"] <= day]
-    if earlier:
-        return earlier[-1], earlier[-1]["day"] == day
-    return commissions[0], False
-
-
-def in_profit_currency(entry: dict, terms: dict | None, price: float) -> float:
-    """Commission per lot and side, in the currency the symbol's profit is counted in."""
-    per_side = entry["perLot"] / SIDES_PER_TRADE
-    if per_side == 0 or terms is None or entry["currency"] == terms["profitCurrency"]:
-        return per_side
-    if entry["currency"] == terms["baseCurrency"]:
-        return per_side * price
-    raise SystemExit(f"commission in {entry['currency']} cannot be turned into the profit currency")
-
-
-def costs_of(costs: dict, bars: dict) -> tuple[dict, dict]:
-    """What trading costs on every bar's day, and how many bars had to borrow a nearby record."""
-    count = len(bars["time"])
-    columns = ["swapLong", "swapShort", "tripleDay", "commission", "taker", "marginOpen"]
-    out = {key: np.zeros(count) for key in [*columns, "marginRollover"]}
-    guessed = {"terms": np.zeros(count, bool), "commission": np.zeros(count, bool)}
-    guessed["fees"] = np.zeros(count, bool)
-    contract_size = 1.0
-    for bar, time in enumerate(bars["time"]):
-        day = day_of(int(time))
-        terms, exact_terms = nearest(costs["terms"], day, "firstDay", "lastDay")
-        if terms is not None:
-            if terms["swapMode"] != SWAP_IN_POINTS and (terms["swapLong"] or terms["swapShort"]):
-                raise SystemExit(f"swap mode {terms['swapMode']} is not in points")
-            contract_size = terms["contractSize"]
-            out["swapLong"][bar] = terms["swapLong"]
-            out["swapShort"][bar] = terms["swapShort"]
-            out["tripleDay"][bar] = terms["tripleSwapDay"]
-            guessed["terms"][bar] = not exact_terms
-        entry, exact_commission = commission_on(costs["commissions"], day)
-        if entry is not None:
-            out["commission"][bar] = in_profit_currency(entry, terms, bars["close"][bar])
-            guessed["commission"][bar] = not exact_commission
-        fees, exact_fees = nearest(costs["fees"], day, "firstDay", "lastDay")
-        if fees is not None:
-            # A newcomer pays the lowest tier, the one for no trading volume yet.
-            out["taker"][bar] = fees["tiers"][0]["takerPercent"] / PERCENT
-            out["marginOpen"][bar] = fees["marginOpenPercent"] / PERCENT
-            out["marginRollover"][bar] = fees["marginRolloverPercent"] / PERCENT
-            guessed["fees"][bar] = not exact_fees
-    return {"contractSize": contract_size, "point": 10.0 ** -costs["digits"], **out}, guessed
-
-
-def estimated_spread(costs: dict, bars: dict) -> np.ndarray:
-    """The bars' own spread, or the month's estimate where a bar has none."""
-    months = {entry["month"]: entry["spread"] for entry in costs["spreadEstimates"]}
-    spread = bars["spread"].copy()
-    for bar, time in enumerate(bars["time"]):
-        estimate = months.get(day_of(int(time))[:7])
-        if spread[bar] == 0 and estimate is not None:
-            spread[bar] = estimate
-    return spread
+    costs = {"account": terms["account"], "instrument": terms["instrument"]}
+    if "digits" in terms["instrument"]:
+        costs["point"] = 10.0 ** -terms["instrument"]["digits"]
+    costs.update({camel(name): kept(name) for name in COST_COLUMNS})
+    costs["rates"] = {}
+    for currency in foreign_currencies(terms):
+        bid, ask = rate_columns(currency)
+        costs["rates"][currency] = {"bid": kept(bid), "ask": kept(ask)}
+    return costs
 
 
 def main() -> None:
     source, first_day, warm_up, name, target = sys.argv[1:]
-    saved = np.load(source)
-    bars = {key: saved[key] for key in saved.files if key != "costs"}
-    costs = json.loads(str(saved["costs"])) if "costs" in saved.files else None
-    if costs is not None:
-        bars["spread"] = estimated_spread(costs, bars)
+    frame, terms = read_market(Path(source))
+    bars = {key: frame[key].to_numpy(float) for key in ["open", "high", "low", "close", "volume"]}
+    bars["spread"] = frame["spread"].to_numpy(float)
+    bars["time"] = frame["time"].to_numpy(np.int64)
     found = senses(bars)
-    first = int(datetime.strptime(first_day, "%Y-%m-%d").replace(tzinfo=UTC).timestamp())
-    trading = int(np.searchsorted(bars["time"], first))
+    if name == FROM_TERMS:
+        name = terms.get("name", terms["instrument"]["symbol"])
+    trading = int(np.searchsorted(bars["time"], first_trading_time(first_day, terms)))
     start = trading - int(warm_up)
     ready = ~np.isnan(found["trend"]) & ~np.isnan(found["stochastics"]).any(axis=0)
     if start < 0 or not ready[start]:
@@ -196,18 +148,11 @@ def main() -> None:
         **{key: kept(bars[key]) for key in ["open", "high", "low", "close", "spread"]},
         **{key: kept(values) for key, values in found.items() if key != "volume"},
         "volume": kept(found["volume"]),
+        "costs": market_costs(frame, terms, start),
     }
-    shown = slice(start + int(warm_up), None)
-    if costs is not None:
-        per_bar, guessed = costs_of(costs, bars)
-        market["costs"] = {
-            key: np.round(value[start:], COST_DECIMALS).tolist() if np.ndim(value) else value
-            for key, value in per_bar.items()
-        }
-        borrowed = {part: int(flags[shown].sum()) for part, flags in guessed.items()}
-        print(f"costs from the nearest record on trading bars: {borrowed}")
     with open(target, "w") as file:
         json.dump(market, file)
+    shown = slice(trading, None)
     print(
         f"{len(market['time'])} bars, trading from bar {market['firstTrading']}, "
         f"buy smell over 0.5 on {(found['buy'][shown] > 0.5).sum()} bars, "

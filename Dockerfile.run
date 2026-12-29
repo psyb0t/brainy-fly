@@ -1,0 +1,41 @@
+# The brainy-fly image: the dev image, then the prepared models, then the code, so a code change
+# rebuilds only the last layer. `make image` builds the models on the GPU and then this file.
+# Every make target that runs on the models works inside it (README, "Run it from the image").
+# It keeps node, Python and make because those targets run on them. It runs one-off jobs, not a
+# service, so it has no healthcheck.
+ARG DEV_IMAGE=brainy-fly-dev
+FROM ${DEV_IMAGE}
+
+ARG USER_ID=1000
+ARG GROUP_ID=1000
+
+# The steps write their outputs under data/ and website/, and node and Python want a writable home.
+ENV HOME=/tmp
+USER root
+# The dev image leaves make to the host, but here every target runs through it.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends make \
+    && rm -rf /var/lib/apt/lists/*
+RUN install -d -o "$USER_ID" -g "$GROUP_ID" /work /work/data /work/data/wiring /work/data/eye \
+    /work/data/near /work/data/body /work/data/market /work/data/day /work/data/answers \
+    /work/website
+
+# The models, from the one that changes least to the one that changes most. Each is its own layer,
+# so recalibrating the eye keeps the wiring layer as it was.
+COPY --chown=${USER_ID}:${GROUP_ID} data/flyvis /work/data/flyvis
+COPY --chown=${USER_ID}:${GROUP_ID} data/wiring/calmed.npz data/wiring/groups.npz \
+    data/wiring/readout.npz /work/data/wiring/
+COPY --chown=${USER_ID}:${GROUP_ID} data/body /work/data/body
+COPY --chown=${USER_ID}:${GROUP_ID} data/eye/brain.json data/eye/brain-check.json \
+    data/eye/calibration.json data/eye/flight.json /work/data/eye/
+COPY --chown=${USER_ID}:${GROUP_ID} data/near/near.json /work/data/near/
+
+# The code.
+COPY --chown=${USER_ID}:${GROUP_ID} Makefile ruff.toml .prettierrc.json /work/
+COPY --chown=${USER_ID}:${GROUP_ID} scripts /work/scripts
+COPY --chown=${USER_ID}:${GROUP_ID} src /work/src
+
+USER ${USER_ID}:${GROUP_ID}
+WORKDIR /work
+ENTRYPOINT ["scripts/image_entry.sh"]
+CMD ["help"]

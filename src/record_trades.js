@@ -5,6 +5,7 @@
 "use strict";
 
 const { readFileSync, writeFileSync } = require("node:fs");
+const { GpuMeter } = require("./gpu_meter.js");
 const { Book } = require("./book.js");
 const { CandleField, STEPS_PER_BAR } = require("./candle_field.js");
 const { GpuBrain } = require("./gpu.js");
@@ -66,7 +67,18 @@ function flipCoins(market, chance, seed) {
   }
   book.finish(market.time.length - 1);
   equity[equity.length - 1] = round(book.equity, MONEY_DECIMALS);
-  return { seed, equity, trades: book.trades.length };
+  return { seed, equity, trades: book.trades.length, stoppedOut: book.stoppedOut };
+}
+
+// What a stop out left, for the log: when, at what margin level and with what money.
+function stopOutLine(book) {
+  const { stoppedOut } = book;
+  if (!stoppedOut) return "";
+  const when = new Date(book.market.time[stoppedOut.bar] * 1000).toISOString();
+  return (
+    `, stopped out at ${when} at a margin level of ${stoppedOut.marginLevel.toFixed(2)}% ` +
+    `with ${stoppedOut.left.toFixed(2)} left`
+  );
 }
 
 async function main() {
@@ -82,6 +94,7 @@ async function main() {
   // Every fly sees the same chart, so one eye brain serves them all.
   const eyes = new GpuBrain(FLY, 1, eye.columns);
   const whole = new WholeBrain(traders.length);
+  const meter = new GpuMeter();
   const shown = { light: [], right: [], up: [] };
   let senses = traders.map(() => ({}));
   const begin = performance.now();
@@ -96,6 +109,7 @@ async function main() {
       senses = traders.map((trader) => trader.feel(seen[0], field.now.price));
       traders.forEach((trader, number) => trader.act(answers[number]));
       if (bar < market.firstTrading) continue;
+      meter.tick();
       traders.forEach((trader) => {
         trader.numbers.push(Object.values(TRACKS).map((track) => round(track({ field, trader }))));
       });
@@ -115,6 +129,7 @@ async function main() {
   }
   eyes.stop();
   whole.stop();
+  const gpu = meter.stop();
   traders.forEach((trader) => {
     trader.finish();
     trader.equity[trader.equity.length - 1] = round(trader.book.equity, MONEY_DECIMALS);
@@ -129,20 +144,27 @@ async function main() {
   const finals = traders.map((trader) => trader.book.equity);
   const kept = traders.find((trader) => trader.book.equity === median(finals));
   for (const trader of traders) {
-    const { trades, equity: money } = trader.book;
+    const { trades, equity: money, refused } = trader.book;
     const wins = trades.filter((trade) => trade.r > 0).length;
     console.log(
-      `fly ${trader.seed}: ${trades.length} trades, ${wins} won, ends at ${money.toFixed(2)}`,
+      `fly ${trader.seed}: ${trades.length} trades, ${wins} won, ${refused} refused, ` +
+        `ends at ${money.toFixed(2)}${stopOutLine(trader.book)}`,
     );
   }
   const flipFinals = flips.map((flip) => flip.equity.at(-1));
   const beaten = flipFinals.filter((money) => money < kept.book.equity).length;
+  const flipsStopped = flips.filter((flip) => flip.stoppedOut).length;
   console.log(
     `coin flips at chance ${chance.toFixed(4)} per flat bar: median ends at ` +
-      `${median(flipFinals).toFixed(2)}, the kept fly ${kept.seed} beats ${beaten} of ${flips.length}`,
+      `${median(flipFinals).toFixed(2)}, ${flipsStopped} stopped out, ` +
+      `the kept fly ${kept.seed} beats ${beaten} of ${flips.length}`,
   );
+  const { account } = market.costs;
   const recording = {
     name: market.name,
+    startEquity: account.balance,
+    currency: account.currency,
+    stoppedOut: kept.book.stoppedOut,
     seed: kept.seed,
     stepSeconds: STEP_SECONDS,
     stepsPerBar: STEPS_PER_BAR,
@@ -158,12 +180,14 @@ async function main() {
       seed: trader.seed,
       equity: trader.equity,
       trades: trader.book.trades.length,
+      stoppedOut: trader.book.stoppedOut,
     })),
     coins: { chance, flips },
     market,
     light: packed(shown.light),
     right: packed(shown.right),
     up: packed(shown.up),
+    gpu,
   };
   writeFileSync(target, JSON.stringify(recording));
 }

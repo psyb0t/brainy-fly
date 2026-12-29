@@ -39,16 +39,31 @@ DAY_SECONDS := 60
 FIRST_SEED := 1000
 FLIES := 16
 PORT := 8000
-# The market the candle field trades. Bars come from the market data API at MARKET_DATA_URL (set it
-# in .env, see .env.example), or from MARKET_FILE, a CSV or Parquet file, when that is set.
+# The market the candle field trades is a market directory, bars.csv and terms.json, in the format
+# of docs/candle-field.md#the-market-format. MARKET_DIR names one that something else wrote, such
+# as an exporter of a trading platform. Without it, src/market_api.py writes one from the market
+# data API at MARKET_DATA_URL (set it in .env, see .env.example), with the account and the lots
+# below, which the API does not keep: the deposit, the leverage, the smallest lot, the lot step and
+# the largest lot, and the stop out as a margin level in percent (0 for none).
+MARKET_DIR :=
 MARKET_BROKER := roboforex-pro
 MARKET_SYMBOL := EURUSD
 MARKET_TIMEFRAME := H1
 MARKET_FROM := 2026-09-15
 MARKET_TO := 2026-11-30
-MARKET_FILE :=
-# Trading starts on this day; the warm-up bars before it set the brain's first levels.
+MARKET_DEPOSIT := 10000
+MARKET_LEVERAGE := 100
+MARKET_LOTS := 0.01 0.01 100
+MARKET_STOP_OUT := 50
+# Trading starts on this day; the warm-up bars before it set the brain's first levels. The page
+# names the market MARKET_NAME. With MARKET_DIR both are "terms", the trading_from and the name of
+# its terms.json, unless given on the command line.
 FIRST_TRADING_DAY := 2026-11-02
+MARKET_NAME = $(MARKET_SYMBOL) $(MARKET_TIMEFRAME)
+ifneq ($(MARKET_DIR),)
+FIRST_TRADING_DAY := terms
+MARKET_NAME := terms
+endif
 WARM_BARS := 120
 TRADING_FLIES := 10
 COIN_FLIPS := 100
@@ -62,8 +77,37 @@ DEV_RUN := $(RUN_BASE) --network none $(DEV_IMAGE)
 DEV_RUN_GPU := $(RUN_BASE) --network none --gpus all $(DEV_IMAGE)
 DEV_RUN_NET := $(RUN_BASE) -e MARKET_DATA_URL $(DEV_IMAGE)
 
-.PHONY: help dev-image shell pkg-lock fetch wiring eye near body answers days market trades \
-	build test \
+# The brainy-fly image (Dockerfile.run): the dev image with the prepared models and the code.
+RUN_IMAGE := brainy-fly
+# What the image carries already built. Inside it, scripts/image_entry.sh keeps make from remaking
+# any of these, because the image has no raw downloads to remake them from.
+BAKED := $(IMAGE_STAMP) $(UPSTREAM)/.fetched $(WIRING)/calmed.npz $(WIRING)/readout.npz \
+	$(EYE)/brain.json $(EYE)/calibration.json $(EYE)/flight.json $(NEAR)/near.json $(BODY) \
+	src/kernel.generated.js
+# A market directory from MARKET_DIR lives outside the repository, so its step sees it read-only
+# at /market.
+SOURCE_RUN := $(RUN_BASE) --network none -v $(abspath $(MARKET_DIR)):/market:ro $(DEV_IMAGE)
+SOURCE_DIR := /market
+# Inside the image every step runs right there, with no container around it, and the market
+# directory is wherever it was mounted.
+ifeq ($(IN_IMAGE),1)
+DEV_RUN :=
+DEV_RUN_GPU :=
+DEV_RUN_NET :=
+SOURCE_RUN :=
+SOURCE_DIR := $(MARKET_DIR)
+endif
+# Without MARKET_DIR the market directory is the one market_api.py writes.
+API_MARKET := $(MARKET)/api
+SOURCE_FILES := $(MARKET_DIR)/bars.csv $(MARKET_DIR)/terms.json
+ifeq ($(MARKET_DIR),)
+SOURCE_RUN := $(DEV_RUN)
+SOURCE_DIR := $(API_MARKET)
+SOURCE_FILES := $(API_MARKET)/terms.json
+endif
+
+.PHONY: help dev-image shell pkg-lock fetch wiring eye near body answers days market market-check trades \
+	build test image baked \
 	serve format lint lint-fix clean clean-all
 
 help: ## List supported operations
@@ -153,15 +197,18 @@ $(DAY)/day.json: src/record_day.js src/wanderer.js src/whole_gpu.js $(EYE)/fligh
 
 market: $(MARKET)/market.json ## Load the market's bars and costs and work out what the fly smells
 
-$(MARKET)/bars.npz: src/market_bars.py
-	mkdir -p $(MARKET)
-	$(if $(MARKET_FILE),$(DEV_RUN) python src/market_bars.py file $(MARKET_FILE) $@,\
-		$(DEV_RUN_NET) python src/market_bars.py api $(MARKET_BROKER) $(MARKET_SYMBOL) \
-		$(MARKET_TIMEFRAME) $(MARKET_FROM) $(MARKET_TO) $@)
+market-check: $(SOURCE_FILES) ## Check a market directory (MARKET_DIR, or the API's) and say what it holds
+	$(SOURCE_RUN) python src/market_format.py $(SOURCE_DIR)
 
-$(MARKET)/market.json: src/market_senses.py $(MARKET)/bars.npz
-	$(DEV_RUN) python src/market_senses.py $(MARKET)/bars.npz $(FIRST_TRADING_DAY) $(WARM_BARS) \
-		"$(MARKET_SYMBOL) $(MARKET_TIMEFRAME)" $@
+$(API_MARKET)/terms.json: src/market_api.py src/market_format.py
+	$(DEV_RUN_NET) python src/market_api.py $(MARKET_BROKER) $(MARKET_SYMBOL) $(MARKET_TIMEFRAME) \
+		$(MARKET_FROM) $(MARKET_TO) $(MARKET_DEPOSIT) $(MARKET_LEVERAGE) $(MARKET_LOTS) \
+		$(MARKET_STOP_OUT) $(API_MARKET)
+
+$(MARKET)/market.json: src/market_senses.py src/market_format.py $(SOURCE_FILES)
+	mkdir -p $(MARKET)
+	$(SOURCE_RUN) python src/market_senses.py $(SOURCE_DIR) $(FIRST_TRADING_DAY) $(WARM_BARS) \
+		"$(MARKET_NAME)" $@
 
 trades: $(MARKET)/trades.json ## Let flies and coin flippers trade the market with the same book
 
@@ -176,6 +223,13 @@ $(PAGE) $(TRADING_PAGE) &: src/assemble.js src/view.js src/candles.js src/page.h
 		$(EYE)/flight.json $(DAY)/day.json $(MARKET)/trades.json
 	$(DEV_RUN) node src/assemble.js $(BODY) $(EYE)/flight.json $(DAY)/day.json $(DAY)/no-nose.json \
 		$(MARKET)/trades.json $(PAGE) $(TRADING_PAGE)
+
+image: $(BAKED) ## Build the brainy-fly image: the models, then the code on top
+	docker build -f Dockerfile.run --build-arg DEV_IMAGE=$(DEV_IMAGE) --build-arg USER_ID=$(UID) \
+		--build-arg GROUP_ID=$(GID) -t $(RUN_IMAGE) .
+
+baked: ## List the files the brainy-fly image carries already built
+	@echo $(BAKED)
 
 serve: $(IMAGE_STAMP) ## Serve website/ on http://127.0.0.1:8000
 	$(RUN_BASE) -p 127.0.0.1:$(PORT):$(PORT) $(DEV_IMAGE) python -m http.server $(PORT) -d website

@@ -70,4 +70,5 @@ The trading page runs the same loop on a field of candlesticks, with market sens
 | `src/world.js`, `src/places.js` | The meadow and the eye's rays |
 | `src/wanderer.js`, `src/record_day.js` | The fly left alone, and its recording |
 | `src/pilot.js`, `src/record.js` | The pushed-around flight, and its recording |
+| `src/gpu_meter.js`, `src/gpu_panel.js` | The GPU's readings while a flight is recorded, and the page panel that replays them |
 | `src/assemble.js`, `src/page.html`, `src/view.js` and the other page files | The page |
