@@ -48,8 +48,8 @@ The take-off threshold is the shakiest one. It was 900 Hz until I fixed the bugs
 ## What each part of the brain gets credit for
 
 - **Steering against gusts and jumping away from balls** (the pushed-around flight) come from the eye brain. My code only reads it and turns its answer into a steering push.
-- **Turning toward food** comes from the whole brain's smell readout, which picks the right side 65% of the time. In the run on the page, 10 of 16 flies ate with the nose on and 1 of 16 with it off. An earlier run with the same settings gave 8 and 3.
-- **Landing, jumping and eating** come from the whole brain's command cells crossing my thresholds. The readouts follow the senses well (0.98 for the jump command against sudden looming, 0.82 for eating against sugar, both correlations on senses the readout never saw), so the brain does pass these signals through.
+- **Turning toward food** comes from the whole brain's smell readout, which picks the right side 65% of the time. In the run on the page, 4 of 16 flies ate with the nose on and 3 of 16 with it off. Sixteen other flies with the same settings gave 9 and 1, and earlier runs gave 10 and 1, and 8 and 3.
+- **Landing, jumping and eating** come from the whole brain's command cells crossing my thresholds. The readouts follow the senses well (0.98 for the jump command against sudden looming, 0.83 for eating against sugar, both correlations on senses the readout never saw), so the brain does pass these signals through.
 - **Being hungry, tired or full, and taking a shit** come from my timers alone.
 
 The trading page runs the same loop on a field of candlesticks, with market senses and trading rules in place of the meadow's. [candle-field.md](candle-field.md) marks its parts the same way.

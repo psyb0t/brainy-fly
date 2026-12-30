@@ -90,20 +90,20 @@ The fix also moved the brain's overall activity, so I had to move the take-off t
 
 ### Making it faster
 
-The port was slow for a dumb reason. Every 0.1 ms step launched a pile of small GPU jobs from Python and stopped twice to ask the GPU how many cells had fired, so the GPU spent most of its time waiting. I rewrote the step with the same equations. One pass now updates every cell, the spikes reach their synapses through buffers of a fixed size, and each 20 ms of steps is recorded once and replayed on the GPU. A step that fires more than the buffers hold runs again with bigger ones, so no spike is lost.
+The port was slow for a dumb reason. Every 0.1 ms step launched a pile of small GPU jobs from Python and stopped twice to ask the GPU how many cells had fired, so the GPU spent most of its time waiting. I rewrote the step with the same equations as four small GPU programs written by hand in Triton, a Python dialect for GPU code. One updates every cell and writes the ones that fired into a list, one gives the driven cells their outside kicks, one walks each listed spike's synapses 1.8 ms later, and one moves the clock on. Each 20 ms of steps is recorded once and replayed on the GPU, so Python never waits inside a run. A step that fires more cells than the list holds runs again with a bigger list, so no spike is lost.
 
-Ten flies now take 39 ms per 20 ms of brain time instead of 179 ms, and a trading run takes about 0.5 s per bar instead of 2.1 s. The check against the authors' sugar run still matches at 0.999, and the mouth motor cell fires at 91.5 Hz against their 93.27 Hz. The random input arrives in a different order than before, so a run doesn't repeat the old version's run exactly, only its statistics.
+Ten flies now take about 23 ms per 20 ms of brain time instead of 179 ms, and one fly about 4 ms instead of 121 ms. A trading run with ten flies takes about 0.3 s per bar instead of 2.1 s. The check against the authors' sugar run matches at 0.998, and the mouth motor cell fires at 94.25 Hz against their 93.27 Hz. The random input arrives in a different order than before, so a run doesn't repeat the old version's run exactly, only its statistics.
 
 ## The fly trades a market
 
 Then I put the same two brains in a field of candlesticks and let them trade. The market goes in through senses I made up: a smell for oversold and overbought, a breeze for busy bars, sugar and bitter for an open trade's profit and loss. The fly goes in when its landing cells get loud and gets out when its jump cells do. My first try never traded at all: the whole brain bursts for its first second, and that burst set levels the cells never reached again. Measuring the levels over the last 120 bars instead, without the burst, fixed it.
 
-On a month of EURUSD with real costs, ten flies ended between 9285 and 10595 from 10000, inside the spread of 100 coin flippers with the same book. No edge, which is what I expected from brains that have never seen a chart. [candle-field.md](candle-field.md) has the details.
+On a month of EURUSD with real costs, ten flies ended between 9802 and 10494 from 10000, inside the spread of 100 coin flippers with the same book. No edge, which is what I expected from brains that have never seen a chart. [candle-field.md](candle-field.md) has the details.
 
 ## Where it ended up
 
 Both brains are real in the sense that matters. The eye is the published trained model, and the whole brain reproduces its authors' test to 0.999 on their wiring. But neither drives the body directly. Between them and the fly sit readouts I fitted and thresholds I picked.
 
-The eye part holds up well: the steering and the escape jumps come from what its cells report. The whole brain's part is thinner. With its smell signal, 8 to 10 of 16 flies ate in my runs. Without it, 1 to 3. Its landing, jump and eating commands do fire when they should. It only does that much on a wiring map I had to calm down first.
+The eye part holds up well: the steering and the escape jumps come from what its cells report. The whole brain's part is thinner. With its smell signal, 4 to 10 of 16 flies ate in my runs, mostly 8 to 10. Without it, 1 to 3. Its landing, jump and eating commands do fire when they should. It only does that much on a wiring map I had to calm down first.
 
 Making the map work properly would mean learning the numbers the map doesn't contain: how strong each connection is, how each kind of cell behaves, the electrical connections the microscope can't see. That's years of lab work, and I'm leaving it to the scientists. If someone releases a fly brain model trained against recordings of real flies, this repository is set up to swap it in.

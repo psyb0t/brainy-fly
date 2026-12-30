@@ -14,7 +14,7 @@ The meadow page plays back two recorded flights, and the trading page a third.
 
 - **Left alone in the meadow.** Sixteen flies are let loose, each in its own meadow with food, dung and mushrooms. They get hungry and tired, smell food, land, eat, take a shit and take off again. The page plays the fly that did the most different things. It also tells you how the same sixteen meadows went with the nose switched off.
 - **Getting pushed around.** Gusts shove the fly and balls fly at it. Its eye brain notices the drift and the fly steers back. When a ball comes at it, it jumps out of the way.
-- **Trading a market**, on its own page. The fly hovers among a month of hourly EURUSD candles and its brains decide when to open and close trades. A fixed book pays the spread, swaps and commission, and 100 coin flippers trade the same bars with the same book for comparison. In the run on the page, the ten flies ended the month between 9285 and 10595 from 10000, and the coin flippers between 8831 and 11152 with 10074 in the middle. The fly shown, the middle one of the ten, did better than 65 of the 100 coin flippers. That's chance, not skill. [docs/candle-field.md](docs/candle-field.md) explains what the brain decides and what I made up.
+- **Trading a market**, on its own page. The fly hovers among a month of hourly EURUSD candles and its brains decide when to open and close trades. A fixed book pays the spread, swaps and commission, and 100 coin flippers trade the same bars with the same book for comparison. In the run on the page, the ten flies ended the month between 9802 and 10494 from 10000, and the coin flippers between 8857 and 10928 with 9994 in the middle. The fly shown, the middle one of the ten, did better than 77 of the 100 coin flippers. That's chance, not skill. [docs/candle-field.md](docs/candle-field.md) explains what the brain decides and what I made up.
 
 Next to the 3D view you see the picture on the fly's eye, how hard each sense drives the brain, which brain cells fire, and the moment the body follows them. Below the eye, the GPU that ran the brains while the flight was recorded: its power draw, temperature, how busy it was, its memory and the energy used up to that moment, read every half second.
 
@@ -22,7 +22,7 @@ Next to the 3D view you see the picture on the fly's eye, how hard each sense dr
 
 It's a puppet with two real brains plugged in. Both brains run at every step and both have a say in every move. My code decides what goes into them, how their firing gets read and when the fly acts on it. If you came for "a real fly brain flies a fly", this isn't it, and as far as I know nobody has built that yet. [docs/how-it-works.md](docs/how-it-works.md) goes through every link from the senses to the actions and says who decides it.
 
-In the run on the page, 10 of 16 flies found something to eat with their nose on and 1 of 16 with it off. An earlier run with the same settings gave 8 and 3, because the brain simulation is random from step to step. So the brain's sense of smell does move the fly, but sixteen flies are too few to say by how much.
+In the run on the page, 4 of 16 flies found something to eat with their nose on and 3 of 16 with it off. Sixteen other flies with the same settings gave 9 and 1, and earlier runs gave 10 and 1, and 8 and 3, because the brain simulation is random from step to step. So the brain's sense of smell does move the fly, but sixteen flies are too few to say by how much.
 
 ## How it got here
 

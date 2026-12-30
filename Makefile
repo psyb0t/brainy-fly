@@ -72,11 +72,11 @@ TRADING_SEED := 1
 -include .env
 export MARKET_DATA_URL
 
-# torch.compile builds the whole brain's GPU code on a run's first steps; keeping what it built
-# under data/ saves that half a minute on every later run.
-TORCH_CACHE := /work/$(DATA)/torch-cache
+# Triton compiles the whole brain's GPU kernels on a run's first steps; keeping what it built
+# under data/ saves that on every later run.
+TRITON_CACHE := /work/$(DATA)/triton-cache
 RUN_BASE := docker run --rm --init --user $(UID):$(GID) -e HOME=/tmp \
-	-e TORCHINDUCTOR_CACHE_DIR=$(TORCH_CACHE) -v $(CURDIR):/work -w /work
+	-e TRITON_CACHE_DIR=$(TRITON_CACHE) -v $(CURDIR):/work -w /work
 DEV_RUN := $(RUN_BASE) --network none $(DEV_IMAGE)
 DEV_RUN_GPU := $(RUN_BASE) --network none --gpus all $(DEV_IMAGE)
 DEV_RUN_NET := $(RUN_BASE) -e MARKET_DATA_URL $(DEV_IMAGE)

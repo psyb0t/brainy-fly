@@ -3,10 +3,13 @@
 Same equations and constants as https://github.com/philshiu/Drosophila_brain_model: every cell leaks,
 fires at a threshold and passes its synapse counts on. Nothing in it is trained.
 
-The GPU never waits for the CPU inside a run. Each 0.1 ms step updates every cell in one fused
-pass, then hands the spikes it found to their synapses through buffers of a fixed size. Each block
-of CHUNK_STEPS steps is recorded once as a CUDA graph and replayed. If a step fires more than the
-buffers hold, the block is run again with bigger ones, so no spike is ever dropped.
+Each 0.1 ms step is four GPU kernels and the CPU never waits on one inside a run:
+- a pass over every cell (leak, spike test, reset) that also lists the cells that fired;
+- the outside kick on the driven cells;
+- one program per spike arriving from DELAY_STEPS ago, adding its synapses to the cells it reaches;
+- a tiny one that moves on to the next step.
+Each block of CHUNK_STEPS steps is recorded once as a CUDA graph and replayed. If a step fires more
+cells than the spike list holds, the block runs again with a bigger list, so no spike is dropped.
 """
 
 import math
@@ -14,6 +17,8 @@ from pathlib import Path
 
 import numpy as np
 import torch
+import triton
+import triton.language as tl
 
 STEP_MS = 0.1
 MEMBRANE_MS = 20.0
@@ -29,75 +34,136 @@ SECOND_MS = 1000.0
 KEEP_VOLTAGE = math.exp(-STEP_MS / MEMBRANE_MS)
 KEEP_CURRENT = math.exp(-STEP_MS / SYNAPSE_MS)
 SHARE = SYNAPSE_MS / (SYNAPSE_MS - MEMBRANE_MS) * (KEEP_CURRENT - KEEP_VOLTAGE)
+# A spike list per step for the delay, plus the one being written.
+SLOTS = DELAY_STEPS + 1
+# resting counts down to AWAKE and stays there. A cell is awake when resting <= 0; one at AWAKE
+# was awake before this step's pass too, which is when the original lets input in. A driven cell
+# that just fired gets JUST_FIRED instead of a rest: awake next step, but no kick and no input in
+# this one.
+AWAKE = -1
+JUST_FIRED = -2
 # 20 ms, one step of whole_brain.py, is recorded as one graph.
 CHUNK_STEPS = 200
-# Steps run before recording a graph, as PyTorch asks, so the compiled passes and memory are ready.
+# Steps run before recording a graph, so every kernel is compiled first.
 WARM_STEPS = 3
-# Room per fly in one step, measured under full smell on the calmed wiring: 13 spikes reaching
-# 2600 synapses on average, at most 31 spikes for one fly. The synapse room also holds one spike of
-# the cell with the most synapses on top.
-SPIKES_PER_FLY = 256
-SYNAPSES_PER_FLY = 6144
+CELL_BLOCK = 1024
+# Most cells have about 106 synapses; the busiest has 9783.
+SYNAPSE_BLOCK = 512
+KICK_BLOCK = 256
+# Room per fly in one step's spike list. Measured under full smell on the calmed wiring: 13
+# spikes on average, at most 31.
+SPIKES_PER_FLY = 64
 DRIVEN_PER_FLY = 4096
 GROWTH = 2
+# Philox random numbers take a 64-bit seed and a counter. Each step's seed is the brain's seed in
+# the high 32 bits and the step in the low ones, so no two brains or steps share their numbers.
+SEED_SHIFT = 32
+# The kernels only see module values wrapped as Triton constants.
+KERNEL_KEEP_VOLTAGE = tl.constexpr(KEEP_VOLTAGE)
+KERNEL_KEEP_CURRENT = tl.constexpr(KEEP_CURRENT)
+KERNEL_SHARE = tl.constexpr(SHARE)
+KERNEL_THRESHOLD_MV = tl.constexpr(THRESHOLD_MV)
+KERNEL_KICK_MV = tl.constexpr(KICK_MV)
+KERNEL_REFRACTORY_STEPS = tl.constexpr(REFRACTORY_STEPS)
+KERNEL_AWAKE = tl.constexpr(AWAKE)
+KERNEL_JUST_FIRED = tl.constexpr(JUST_FIRED)
+KERNEL_SLOTS = tl.constexpr(SLOTS)
 
 
-@torch.compile(fullgraph=True, dynamic=False)
+@triton.jit
 def update_cells(
-    voltage: torch.Tensor,
-    current: torch.Tensor,
-    resting: torch.Tensor,
-    incoming: torch.Tensor,
-    driven: torch.Tensor,
-) -> torch.Tensor:
-    """One step for every cell, in place: leak, take in what arrived, fire and reset.
-
-    Returns which cells fired. The outside kick comes after, on the driven cells only.
-    """
-    awake = resting <= 0
-    leaked = voltage * KEEP_VOLTAGE + current * SHARE
-    voltage_now = torch.where(awake, leaked, voltage)
-    # Input reaching a resting cell is lost, as in the original.
-    current_now = torch.where(awake, current * KEEP_CURRENT + incoming, current)
-    spiking = (voltage_now > THRESHOLD_MV) & awake
+    voltage,
+    current,
+    resting,
+    driven,
+    fired,
+    spikes,
+    counts,
+    clock,
+    overflow,
+    size,
+    room,
+    BLOCK: tl.constexpr,
+):
+    """One step for a block of cells: leak, spike test and reset, and list the cells that fired."""
+    cell = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+    inside = cell < size
+    step = tl.load(clock)
+    volts = tl.load(voltage + cell, mask=inside, other=0.0)
+    amps = tl.load(current + cell, mask=inside, other=0.0)
+    rest_left = tl.load(resting + cell, mask=inside, other=KERNEL_AWAKE).to(tl.int32)
+    is_driven = tl.load(driven + cell, mask=inside, other=0) != 0
+    awake = rest_left <= 0
+    volts = tl.where(awake, volts * KERNEL_KEEP_VOLTAGE + amps * KERNEL_SHARE, volts)
+    amps = tl.where(awake, amps * KERNEL_KEEP_CURRENT, amps)
+    spiking = (volts > KERNEL_THRESHOLD_MV) & awake & inside
     # A cell driven from outside has no rest after firing, as in the original.
-    rest = torch.where(driven, 0, REFRACTORY_STEPS).to(resting.dtype)
-    voltage.copy_(torch.where(spiking, 0.0, voltage_now))
-    current.copy_(torch.where(spiking, 0.0, current_now))
-    resting.copy_(torch.where(spiking, rest, (resting - 1).clamp(min=0)))
-    incoming.zero_()
-    return spiking
+    rest_after = tl.where(is_driven, KERNEL_JUST_FIRED, KERNEL_REFRACTORY_STEPS)
+    rest_left = tl.where(spiking, rest_after, tl.maximum(rest_left - 1, KERNEL_AWAKE))
+    tl.store(voltage + cell, tl.where(spiking, 0.0, volts), mask=inside)
+    tl.store(current + cell, tl.where(spiking, 0.0, amps), mask=inside)
+    tl.store(resting + cell, rest_left.to(tl.int8), mask=inside)
+    tl.store(fired + cell, tl.load(fired + cell, mask=spiking) + 1, mask=spiking)
+    slot = step % KERNEL_SLOTS
+    place = tl.atomic_add(counts + slot + cell * 0, 1, mask=spiking)
+    tl.store(spikes + slot * room + place, cell, mask=spiking & (place < room))
+    tl.store(overflow + cell * 0, 1, mask=spiking & (place >= room))
 
 
-@torch.compile(fullgraph=True, dynamic=False)
-def synapses_of(
-    spikes: torch.Tensor,
-    count: torch.Tensor,
-    first: torch.Tensor,
-    target: torch.Tensor,
-    weight: torch.Tensor,
-    places: torch.Tensor,
-    cells: int,
-    size: int,
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Where every synapse of these spikes lands, and how hard, without asking how many there are.
+@triton.jit
+def kick(voltage, resting, kicked, chance, clock, seed, BLOCK: tl.constexpr):
+    """The outside kick on the driven cells. It lands after the spike test and before the reset
+    in the original, so a cell that just fired keeps its reset voltage."""
+    number = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+    odds = tl.load(chance + number)
+    cell = tl.load(kicked + number)
+    fired_now = tl.load(resting + cell) == KERNEL_JUST_FIRED
+    hit = (tl.rand(seed + tl.load(clock), number) < odds) & ~fired_now
+    tl.store(voltage + cell, tl.load(voltage + cell) + KERNEL_KICK_MV, mask=hit)
 
-    Returns the cells, the weights and whether the synapse room was too small. Unused slots land
-    past the last cell, each at its own place, with weight 0.
-    """
-    real = spikes < size
-    source = torch.where(real, spikes % cells, cells)
-    fly_start = torch.where(real, spikes - source, 0)
-    counts = count[source]
-    ends = counts.cumsum(0)
-    # Each synapse slot finds the spike it belongs to; slots past the last one stay unused.
-    owner = torch.searchsorted(ends, places, right=True)
-    used = owner < spikes.shape[0]
-    owner = owner.clamp(max=spikes.shape[0] - 1)
-    place = places - ends[owner] + counts[owner] + first[source[owner]]
-    link = torch.where(used, place, target.shape[0] - 1)
-    cell = torch.where(used, fly_start[owner] + target[link], size + places)
-    return cell, weight[link], ends[-1] > places.shape[0]
+
+@triton.jit
+def deliver(
+    spikes,
+    counts,
+    clock,
+    count,
+    first,
+    target,
+    weight,
+    resting,
+    current,
+    cells,
+    room,
+    BLOCK: tl.constexpr,
+):
+    """One program per spike that left DELAY_STEPS steps ago: add its synapses to the current
+    of every cell it reaches that was awake before this step and did not just fire."""
+    number = tl.program_id(0)
+    slot = (tl.load(clock) + 1) % KERNEL_SLOTS
+    if number >= tl.minimum(tl.load(counts + slot), room):
+        return
+    spike = tl.load(spikes + slot * room + number)
+    source = spike % cells
+    fly_start = spike - source
+    start = tl.load(first + source)
+    synapses = tl.load(count + source)
+    for done in range(0, synapses, BLOCK):
+        link = done + tl.arange(0, BLOCK)
+        real = link < synapses
+        reached = fly_start + tl.load(target + start + link, mask=real, other=0)
+        # Input reaching a resting cell is lost, as in the original.
+        open_cell = tl.load(resting + reached, mask=real, other=0) == KERNEL_AWAKE
+        strength = tl.load(weight + start + link, mask=real, other=0.0)
+        tl.atomic_add(current + reached, strength, mask=real & open_cell)
+
+
+@triton.jit
+def next_step(counts, clock):
+    """Empty the spike list the next step writes into, and count the step."""
+    step = tl.load(clock)
+    tl.store(counts + (step + 1) % KERNEL_SLOTS, 0)
+    tl.store(clock, step + 1)
 
 
 class WholeFly:
@@ -109,48 +175,33 @@ class WholeFly:
         self.flies = flies
         self.cells = len(self.ids)
         self.size = flies * self.cells
-        order = np.argsort(saved["source"], kind="stable")
+        by_source = np.argsort(saved["source"], kind="stable")
         counts = np.bincount(saved["source"], minlength=self.cells)
-        # One extra cell with no synapses stands for an empty spike slot, and one extra synapse
-        # of weight 0, the last, for an unused synapse slot.
-        self.count = torch.tensor(np.append(counts, 0)).cuda()
-        self.first = torch.tensor(np.concatenate([[0], np.cumsum(counts)])).cuda()
-        targets = np.append(saved["target"][order], 0).astype(np.int64)
-        weights = np.append(saved["weight"][order], 0).astype(np.float32) * SYNAPSE_MV
-        self.target = torch.tensor(targets).cuda()
+        self.count = torch.tensor(counts, dtype=torch.int32).cuda()
+        self.first = torch.tensor(np.concatenate([[0], np.cumsum(counts)[:-1]])).cuda()
+        self.target = torch.tensor(saved["target"][by_source].astype(np.int32)).cuda()
+        weights = saved["weight"][by_source].astype(np.float32) * SYNAPSE_MV
         self.weight = torch.tensor(weights).cuda()
-        self.random = torch.Generator("cuda").manual_seed(seed)
+        self.seed = seed << SEED_SHIFT
         self.voltage = torch.zeros(self.size, device="cuda")
         self.current = torch.zeros(self.size, device="cuda")
-        self.resting = torch.zeros(self.size, dtype=torch.int8, device="cuda")
-        self.driven = torch.zeros(self.size, dtype=torch.bool, device="cuda")
-        self.slot = torch.zeros(1, dtype=torch.int64, device="cuda")
-        self.overflow = torch.zeros((), dtype=torch.bool, device="cuda")
-        self.spike_room = flies * SPIKES_PER_FLY
-        self.synapse_room = flies * SYNAPSES_PER_FLY + int(counts.max())
+        self.resting = torch.full((self.size,), AWAKE, dtype=torch.int8, device="cuda")
+        self.fired = torch.zeros(self.size, device="cuda")
+        self.driven = torch.zeros(self.size, dtype=torch.int8, device="cuda")
         self.driven_room = flies * DRIVEN_PER_FLY
+        self.make_kick_list()
+        self.clock = torch.zeros(1, dtype=torch.int32, device="cuda")
+        self.counts = torch.zeros(SLOTS, dtype=torch.int32, device="cuda")
+        self.overflow = torch.zeros(1, dtype=torch.int32, device="cuda")
+        self.room = flies * SPIKES_PER_FLY
+        self.spikes = torch.zeros(SLOTS, self.room, dtype=torch.int32, device="cuda")
         self.graph: torch.cuda.CUDAGraph | None = None
-        self.make_buffers()
-        self.make_kick_buffers()
 
-    def make_buffers(self) -> None:
-        """The spike and synapse buffers. Their room past the cells takes the empty slots' writes,
-        each at its own place, so they never queue up on one address."""
-        self.waiting = torch.full(
-            (DELAY_STEPS, self.spike_room), self.size, dtype=torch.int64, device="cuda"
-        )
-        self.spike_places = torch.arange(self.spike_room, device="cuda")
-        self.places = torch.arange(self.synapse_room, device="cuda")
-        self.incoming_room = torch.zeros(self.size + self.synapse_room, device="cuda")
-        self.incoming = self.incoming_room[: self.size]
-        fired = getattr(self, "fired", torch.zeros(self.size, device="cuda"))
-        self.fired_room = torch.zeros(self.size + self.spike_room, device="cuda")
-        self.fired = self.fired_room[: self.size]
-        self.fired.copy_(fired)
-        self.graph = None
-
-    def make_kick_buffers(self) -> None:
-        self.kicked = torch.zeros(self.driven_room, dtype=torch.int64, device="cuda")
+    def make_kick_list(self) -> None:
+        """The driven cells and their chance of a kick per step. Empty places point at different
+        cells with no chance, so the kick kernel never needs a bounds check."""
+        self.driven_room = triton.cdiv(self.driven_room, KICK_BLOCK) * KICK_BLOCK
+        self.kicked = torch.arange(self.driven_room, dtype=torch.int32, device="cuda")
         self.chance = torch.zeros(self.driven_room, device="cuda")
         self.graph = None
 
@@ -162,12 +213,10 @@ class WholeFly:
         flat = drive.flatten()
         self.driven.copy_(flat > 0)
         driven = self.driven.nonzero()[:, 0]
-        while len(driven) > self.driven_room:
-            self.driven_room *= GROWTH
-            self.make_kick_buffers()
-        # Empty kick slots have no chance of a kick and point at different cells, so their adds of
-        # 0 never queue up on one address.
-        torch.arange(self.driven_room, out=self.kicked)
+        if len(driven) > self.driven_room:
+            self.driven_room = len(driven) * GROWTH
+            self.make_kick_list()
+        torch.arange(self.driven_room, out=self.kicked).remainder_(self.size)
         self.chance.zero_()
         self.kicked[: len(driven)] = driven
         self.chance[: len(driven)] = flat[driven] * STEP_MS / SECOND_MS
@@ -190,43 +239,50 @@ class WholeFly:
                     self.step()
             if not self.overflow.item():
                 return
-            self.spike_room *= GROWTH
-            self.synapse_room *= GROWTH
-            self.make_buffers()
+            self.room *= GROWTH
+            self.spikes = torch.zeros(SLOTS, self.room, dtype=torch.int32, device="cuda")
+            self.graph = None
             self.restore(saved)
 
     def step(self) -> None:
-        arriving = self.waiting.index_select(0, self.slot)[0]
-        cell, weight, too_many = synapses_of(
-            arriving,
+        update_cells[(triton.cdiv(self.size, CELL_BLOCK),)](
+            self.voltage,
+            self.current,
+            self.resting,
+            self.driven,
+            self.fired,
+            self.spikes,
+            self.counts,
+            self.clock,
+            self.overflow,
+            self.size,
+            self.room,
+            BLOCK=CELL_BLOCK,
+        )
+        kick[(self.driven_room // KICK_BLOCK,)](
+            self.voltage,
+            self.resting,
+            self.kicked,
+            self.chance,
+            self.clock,
+            self.seed,
+            BLOCK=KICK_BLOCK,
+        )
+        deliver[(self.room,)](
+            self.spikes,
+            self.counts,
+            self.clock,
             self.count,
             self.first,
             self.target,
             self.weight,
-            self.places,
-            self.cells,
-            self.size,
-        )
-        self.incoming_room.index_add_(0, cell, weight)
-        spiking = update_cells(
-            self.voltage,
-            self.current,
             self.resting,
-            self.incoming,
-            self.driven,
+            self.current,
+            self.cells,
+            self.room,
+            BLOCK=SYNAPSE_BLOCK,
         )
-        spikes = torch.nonzero_static(spiking, size=self.spike_room, fill_value=self.size)[:, 0]
-        # A full spike list may have left spikes out.
-        self.overflow.logical_or_(too_many | (spikes[-1] < self.size))
-        self.waiting.index_copy_(0, self.slot, spikes[None])
-        counted = torch.where(spikes < self.size, spikes, self.size + self.spike_places)
-        self.fired_room.index_add_(0, counted, torch.ones_like(counted, dtype=torch.float32))
-        # The outside kick lands after the spike test and before the reset, as in the original,
-        # so a cell that just fired keeps its reset voltage.
-        hit = torch.rand(self.driven_room, generator=self.random, device="cuda") < self.chance
-        hit &= ~spiking[self.kicked]
-        self.voltage.index_add_(0, self.kicked, hit.to(self.voltage.dtype) * KICK_MV)
-        self.slot.add_(1).remainder_(DELAY_STEPS)
+        next_step[(1,)](self.counts, self.clock)
 
     def recorded(self) -> torch.cuda.CUDAGraph:
         if self.graph is not None:
@@ -247,14 +303,13 @@ class WholeFly:
         return graph
 
     def state(self) -> dict[str, torch.Tensor]:
-        names = ("voltage", "current", "resting", "fired", "slot", "waiting")
+        names = ("voltage", "current", "resting", "fired", "clock", "counts", "spikes")
         return {name: getattr(self, name).clone() for name in names}
 
     def restore(self, saved: dict[str, torch.Tensor]) -> None:
-        self.incoming_room.zero_()
         for name, value in saved.items():
-            if name == "waiting":
-                self.waiting.fill_(self.size)
-                self.waiting[:, : value.shape[1]] = value
+            if name == "spikes":
+                self.spikes.zero_()
+                self.spikes[:, : value.shape[1]] = value
                 continue
             getattr(self, name).copy_(value)

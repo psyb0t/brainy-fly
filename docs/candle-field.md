@@ -133,14 +133,14 @@ Each coin flipper starts with the same money and trades the same bars with the s
 
 ## What came of it
 
-The run on the page traded EURUSD hourly bars from 2 to 30 November 2026, 504 bars after a 120-bar warm-up, with the broker's spread, swaps and commission. It was recorded before the book traded whole lots with margin and a stop out, so the next `make build` will move these numbers a little.
+The run on the page traded EURUSD hourly bars from 2 to 29 November 2026, 480 bars after a 120-bar warm-up, with the broker's spread, swaps and commission.
 
 | Who | Trades | Money at the end, from 10000 |
 | --- | --- | --- |
-| 10 flies | 85 in all, 6 to 11 each | 9285 to 10595, about 10130 in the middle |
-| 100 coin flippers | 8.4 each on average | 8831 to 11152, 10074 in the middle, 52 of 100 above 10000 |
+| 10 flies | 57 in all, 4 to 7 each | 9802 to 10494, about 10200 in the middle |
+| 100 coin flippers | 5.9 each on average | 8857 to 10928, 9994 in the middle, 48 of 100 above 10000 |
 
-The page plays fly 8, the middle one of the ten. It made 7 trades: 3 hit the target, 4 hit the stop, and it ended at 10183, better than 65 of the 100 coin flippers. Six of its seven trades were longs.
+The page plays fly 4, the middle one of the ten. It made 7 trades: 3 hit the target, 4 hit the stop, and it ended at 10202, better than 77 of the 100 coin flippers. Four of its seven trades were longs.
 
 The flies landed inside the coin flippers' spread, so a month of one market shows no edge either way. The brain does decide when to trade, and the ten flies traded differently because the whole brain is random from step to step. Whether that timing beats chance would need many more months and markets than this.
 
