@@ -414,15 +414,15 @@
           <canvas id="candle-chart"></canvas>
         </section>
         <section data-for="candles">
-          <h2>Equity: 10 flies against 100 coin flippers, same bars, same book</h2>
+          <h2>{{EQUITY_TITLE}}</h2>
           <div class="legend">
             <span><i style="background: #ffffff"></i>the fly on screen</span>
-            <span><i style="background: #2fd07f"></i>the other 9 flies</span>
-            <span
+            <span><i style="background: #2fd07f"></i>{{OTHER_FLIES}}</span>
+            <span class="coin-key"
               ><i style="background: rgba(51, 140, 237, 0.5)"></i>coin flippers, P5 to P95
               band</span
             >
-            <span><i style="background: #ffd23f"></i>coin flippers, median</span>
+            <span class="coin-key"><i style="background: #ffd23f"></i>coin flippers, median</span>
             <span>dotted: starting equity</span>
           </div>
           <canvas id="equity-chart"></canvas>

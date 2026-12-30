@@ -1,7 +1,8 @@
 // Let flies trade the candle field with both brains on the GPU, next to coin-flip traders that use
-// the same book, and save the fly with the middle result step by step.
+// the same book, and save the fly with the middle result step by step. The eye's pictures, most of
+// the recording, are kept only for the last <shown bars> traded bars, or for all of them with 0.
 // Usage: node record_trades.js <brain.json> <calibration.json> <near.json> <market.json>
-// <trades.json> <flies> <coin flips> <first seed>
+// <trades.json> <flies> <coin flips> <first seed> [shown bars]
 "use strict";
 
 const { readFileSync, writeFileSync } = require("node:fs");
@@ -42,8 +43,17 @@ const TRACKS = {
   firing: ({ trader }) => trader.brain.firing,
 };
 
-const [brainPath, calibrationPath, nearPath, marketPath, target, flies, coins, firstSeed] =
-  process.argv.slice(2);
+const [
+  brainPath,
+  calibrationPath,
+  nearPath,
+  marketPath,
+  target,
+  flies,
+  coins,
+  firstSeed,
+  shownBars = "0",
+] = process.argv.slice(2);
 const read = (path) => JSON.parse(readFileSync(path));
 
 const signedByte = (value) =>
@@ -96,6 +106,10 @@ async function main() {
   const whole = new WholeBrain(traders.length);
   const meter = new GpuMeter();
   const shown = { light: [], right: [], up: [] };
+  const shownFrom =
+    Number(shownBars) > 0
+      ? Math.max(market.firstTrading, market.time.length - Number(shownBars))
+      : market.firstTrading;
   let senses = traders.map(() => ({}));
   const begin = performance.now();
   for (let bar = 0; bar < market.time.length; bar += 1) {
@@ -113,6 +127,7 @@ async function main() {
       traders.forEach((trader) => {
         trader.numbers.push(Object.values(TRACKS).map((track) => round(track({ field, trader }))));
       });
+      if (bar < shownFrom) continue;
       shown.light.push(Uint8Array.from(light, (value) => Math.round(value * BYTE)));
       shown.right.push(Int8Array.from(seen[0].flow.right, signedByte));
       shown.up.push(Int8Array.from(seen[0].flow.up, signedByte));
@@ -154,11 +169,13 @@ async function main() {
   const flipFinals = flips.map((flip) => flip.equity.at(-1));
   const beaten = flipFinals.filter((money) => money < kept.book.equity).length;
   const flipsStopped = flips.filter((flip) => flip.stoppedOut).length;
-  console.log(
-    `coin flips at chance ${chance.toFixed(4)} per flat bar: median ends at ` +
-      `${median(flipFinals).toFixed(2)}, ${flipsStopped} stopped out, ` +
-      `the kept fly ${kept.seed} beats ${beaten} of ${flips.length}`,
-  );
+  if (flips.length) {
+    console.log(
+      `coin flips at chance ${chance.toFixed(4)} per flat bar: median ends at ` +
+        `${median(flipFinals).toFixed(2)}, ${flipsStopped} stopped out, ` +
+        `the kept fly ${kept.seed} beats ${beaten} of ${flips.length}`,
+    );
+  }
   const { account } = market.costs;
   const recording = {
     name: market.name,
@@ -169,6 +186,7 @@ async function main() {
     stepSeconds: STEP_SECONDS,
     stepsPerBar: STEPS_PER_BAR,
     firstBar: market.firstTrading,
+    shownFrom,
     levels: kept.levelHistory,
     flowTop: FLOW_TOP / FLOW_STEPS,
     tracks: Object.keys(TRACKS),

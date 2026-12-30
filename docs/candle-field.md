@@ -176,6 +176,35 @@ make trades \
 | `MARKET_NAME` | `MARKET_SYMBOL MARKET_TIMEFRAME`, or `terms` with `MARKET_DIR` | The market's name on the page; `terms` takes the terms' name, or the symbol |
 | `WARM_BARS` | 120 | How many bars before trading the brain's levels learn from |
 | `TRADING_FLIES`, `COIN_FLIPS`, `TRADING_SEED` | 10, 100, 1 | How many of each, and the first fly's seed |
+| `SHOWN_BARS` | 0 | How many of the last traded bars the page replays, 0 for all of them |
+
+The eye's pictures take about 29 kB a bar, so a page that replays a year of hourly bars would weigh about 250 MB. With `SHOWN_BARS` the recorder keeps the pictures for the last bars only, and the page replays those. Its results line and `trades.json` still cover the whole run. `make trading-page` writes the trading page alone, without recording the meadow first:
+
+```bash
+make trades trading-page MARKET_DIR=/path/to/market SHOWN_BARS=720
+```
+
+## The recording
+
+`data/market/trades.json` holds everything the page draws, so you can draw the run your own way. `data/market/page-trades.json` is the same recording cut down to the replayed bars. Bars are counted from the first bar of `market.time`, steps from the recording's `firstBar`, and money is in the account's currency.
+
+| Field | What it holds |
+| --- | --- |
+| `name`, `currency`, `startEquity`, `seed` | The market's name, the account's currency, the money each trader starts with, the shown fly's seed |
+| `stepSeconds`, `stepsPerBar` | One brain step is 0.02 s, and each bar is shown for 10 steps |
+| `firstBar` | The first traded bar; in `page-trades.json` the first replayed bar |
+| `tradedFrom`, `tradedBars` | Only in `page-trades.json`: the first traded bar and how many bars were traded |
+| `shownFrom` | The first bar with eye pictures |
+| `equity`, `levels` | The shown fly's money and its brain's signal threshold, one per bar from `firstBar` |
+| `tracks`, `numbers` | The names of the 15 brain readouts and senses, and their values at every step from `firstBar` |
+| `trades` | The shown fly's trades: `side`, `entryBar` and `entry` price, `stop`, `target`, `units` (lots times the contract size), `risk`, `paid` costs, `exitBar` and `exit` price, `why` it closed, `money` made and `r`, the result in units of the risk |
+| `events` | What the shown fly did bar by bar, as `bar`, `what` and `about`: `deciding` with a side, `opened` with a side, `closed` with why |
+| `stoppedOut`, `flowTop` | Whether the shown fly was stopped out, and the scale of the motion arrows |
+| `flies` | Every fly: seed, money per bar from `firstBar`, number of trades, whether it was stopped out |
+| `coins` | The coin flippers' chance to open a trade on a flat bar, and per flipper the same fields as `flies` |
+| `market` | Per bar from the first bar of the market: `time` (UTC seconds), `open`, `high`, `low`, `close`, `spread`, the senses (`atr`, `trend`, `stochastics`, `buy`, `sell`, `volume`) and the costs |
+| `light`, `right`, `up` | The eye's pictures at every step from `shownFrom`, base64, one byte per eye cell |
+| `gpu` | The GPU's name, readings every `sampleMs` milliseconds tagged with their step, and power, temperature, load, memory and energy used |
 
 ## Files
 
@@ -188,5 +217,6 @@ make trades \
 | `src/trader.js` | Senses in, decisions out, for one fly |
 | `src/book.js` | Positions, stops, targets and costs |
 | `src/record_trades.js` | The flies and coin flippers, and the recording |
+| `src/window_trades.js` | Cuts the recording down to the bars the page replays |
 | `src/candles.js` | The flight on the page |
 | `src/candle_chart.js`, `src/equity_chart.js` | The candlestick chart and the equity chart on the page |

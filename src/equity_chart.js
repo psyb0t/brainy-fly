@@ -8,6 +8,8 @@ const AXIS_WIDTH = 64;
 const TOP_GAP = 8;
 const BOTTOM_GAP = 8;
 const ROOM = 0.04;
+// A flat curve, one fly that never traded in the window, still gets a scale: this share of its money.
+const FLAT_ROOM = 0.01;
 const MONEY_LINES = 6;
 const LOWER = 0.05;
 const MEDIAN = 0.5;
@@ -53,10 +55,14 @@ export class EquityChart {
       across.map((sorted) => quantile(sorted, part)),
     );
     this.coins = coins.flips.map((flip) => flip.equity);
+    this.hasCoins = this.coins.length > 0;
+    if (!this.hasCoins) {
+      document.querySelectorAll(".coin-key").forEach((key) => key.remove());
+    }
     this.others = flies.filter((fly) => fly.seed !== seed).map((fly) => fly.equity);
     const all = [...this.coins, ...this.others, equity].flat();
     const [lowest, highest] = [Math.min(...all), Math.max(...all)];
-    const room = (highest - lowest) * ROOM;
+    const room = (highest - lowest) * ROOM || Math.abs(highest) * FLAT_ROOM || 1;
     [this.low, this.high] = [lowest - room, highest + room];
     // The curves never change during playback, so they are drawn once per size.
     this.curves = document.createElement("canvas");
@@ -91,13 +97,15 @@ export class EquityChart {
     const x = (place, count) => (place / Math.max(1, count - 1)) * plot.width;
     this.drawMoneyAxis(pen, plot, y);
     const [lower, middle, upper] = this.band;
-    pen.fillStyle = COLOR.band;
-    pen.beginPath();
-    lower.forEach((money, place) => pen.lineTo(x(place, lower.length), y(money)));
-    for (let place = upper.length - 1; place >= 0; place -= 1) {
-      pen.lineTo(x(place, upper.length), y(upper[place]));
+    if (this.hasCoins) {
+      pen.fillStyle = COLOR.band;
+      pen.beginPath();
+      lower.forEach((money, place) => pen.lineTo(x(place, lower.length), y(money)));
+      for (let place = upper.length - 1; place >= 0; place -= 1) {
+        pen.lineTo(x(place, upper.length), y(upper[place]));
+      }
+      pen.fill();
     }
-    pen.fill();
     const curve = (values, color, lineWidth, dashes = []) => {
       pen.strokeStyle = color;
       pen.lineWidth = lineWidth;
@@ -114,7 +122,7 @@ export class EquityChart {
       [2, 4],
     );
     this.coins.forEach((values) => curve(values, COLOR.coin, WIDTH.coin));
-    curve(middle, COLOR.median, WIDTH.median, DASHES);
+    if (this.hasCoins) curve(middle, COLOR.median, WIDTH.median, DASHES);
     this.others.forEach((values) => curve(values, COLOR.fly, WIDTH.fly));
     curve(this.saved.equity, COLOR.kept, WIDTH.kept);
     this.drawFinals();
@@ -156,7 +164,7 @@ export class EquityChart {
     });
     const plot = { width: size.width - AXIS_WIDTH, height: size.height - TOP_GAP - 2 * BOTTOM_GAP };
     const x = (money) => ((money - lowest) / (highest - lowest || 1)) * plot.width;
-    const most = Math.max(...counts);
+    const most = Math.max(1, ...counts);
     pen.fillStyle = COLOR.bars;
     counts.forEach((count, bin) => {
       const tall = (count / most) * plot.height;
@@ -168,16 +176,17 @@ export class EquityChart {
     flyFinals.forEach((money) => {
       pen.fillRect(x(money) - 1, TOP_GAP, 2, plot.height * TICK_HEIGHT);
     });
+    const coinMedian = {
+      money: quantile(
+        coinFinals.toSorted((one, other) => one - other),
+        MEDIAN,
+      ),
+      color: COLOR.median,
+      dashes: DASHES,
+    };
     const marks = [
       { money: this.start, color: COLOR.start, dashes: [2, 4] },
-      {
-        money: quantile(
-          coinFinals.toSorted((one, other) => one - other),
-          MEDIAN,
-        ),
-        color: COLOR.median,
-        dashes: DASHES,
-      },
+      ...(this.hasCoins ? [coinMedian] : []),
       { money: kept, color: COLOR.kept, dashes: [] },
     ];
     for (const { money, color, dashes } of marks) {

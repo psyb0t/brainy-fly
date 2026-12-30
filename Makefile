@@ -68,6 +68,10 @@ WARM_BARS := 120
 TRADING_FLIES := 10
 COIN_FLIPS := 100
 TRADING_SEED := 1
+# The trading page replays the last SHOWN_BARS traded bars, 0 for all of them. The eye's pictures,
+# about 29 kB a bar, are kept only for those, so a run of years still makes a page that opens;
+# trades.json keeps every bar's money and senses.
+SHOWN_BARS := 0
 
 -include .env
 export MARKET_DATA_URL
@@ -111,7 +115,7 @@ SOURCE_FILES := $(API_MARKET)/terms.json
 endif
 
 .PHONY: help dev-image shell pkg-lock fetch wiring eye near body answers days market market-check trades \
-	build test image baked \
+	trading-page build test image baked \
 	serve format lint lint-fix clean clean-all
 
 help: ## List supported operations
@@ -219,14 +223,22 @@ trades: $(MARKET)/trades.json ## Let flies and coin flippers trade the market wi
 $(MARKET)/trades.json: src/record_trades.js src/trader.js src/book.js src/candle_field.js \
 		src/whole_gpu.js $(EYE)/flight.json $(NEAR)/near.json $(WIRING)/readout.npz $(MARKET)/market.json
 	$(DEV_RUN_GPU) node src/record_trades.js $(EYE)/brain.json $(EYE)/calibration.json \
-		$(NEAR)/near.json $(MARKET)/market.json $@ $(TRADING_FLIES) $(COIN_FLIPS) $(TRADING_SEED)
+		$(NEAR)/near.json $(MARKET)/market.json $@ $(TRADING_FLIES) $(COIN_FLIPS) $(TRADING_SEED) \
+		$(SHOWN_BARS)
+
+$(MARKET)/page-trades.json: src/window_trades.js $(MARKET)/trades.json
+	$(DEV_RUN) node src/window_trades.js $(MARKET)/trades.json $@
 
 build: $(PAGE) $(TRADING_PAGE) ## Build everything and write the meadow and trading pages to website/
 
 $(PAGE) $(TRADING_PAGE) &: src/assemble.js src/view.js src/candles.js src/page.html $(BODY) \
-		$(EYE)/flight.json $(DAY)/day.json $(MARKET)/trades.json
+		$(EYE)/flight.json $(DAY)/day.json $(MARKET)/page-trades.json
 	$(DEV_RUN) node src/assemble.js $(BODY) $(EYE)/flight.json $(DAY)/day.json $(DAY)/no-nose.json \
-		$(MARKET)/trades.json $(PAGE) $(TRADING_PAGE)
+		$(MARKET)/page-trades.json $(PAGE) $(TRADING_PAGE)
+
+trading-page: $(MARKET)/page-trades.json ## Write only the trading page, without recording the meadow
+	$(DEV_RUN) node src/assemble.js --trading $(BODY) $(EYE)/flight.json $(MARKET)/page-trades.json \
+		$(TRADING_PAGE)
 
 image: $(BAKED) ## Build the brainy-fly image: the models, then the code on top
 	docker build -f Dockerfile.run --build-arg DEV_IMAGE=$(DEV_IMAGE) --build-arg USER_ID=$(UID) \
