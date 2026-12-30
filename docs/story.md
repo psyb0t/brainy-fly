@@ -88,6 +88,12 @@ The bugs had been making the fly look smarter than it is. The readout of the sme
 
 The fix also moved the brain's overall activity, so I had to move the take-off threshold from 900 Hz to 300 Hz to keep standing flies from never leaving. Numbers like that, which I set by hand, are listed in [how-it-works.md](how-it-works.md).
 
+### Making it faster
+
+The port was slow for a dumb reason. Every 0.1 ms step launched a pile of small GPU jobs from Python and stopped twice to ask the GPU how many cells had fired, so the GPU spent most of its time waiting. I rewrote the step with the same equations. One pass now updates every cell, the spikes reach their synapses through buffers of a fixed size, and each 20 ms of steps is recorded once and replayed on the GPU. A step that fires more than the buffers hold runs again with bigger ones, so no spike is lost.
+
+Ten flies now take 39 ms per 20 ms of brain time instead of 179 ms, and a trading run takes about 0.5 s per bar instead of 2.1 s. The check against the authors' sugar run still matches at 0.999, and the mouth motor cell fires at 91.5 Hz against their 93.27 Hz. The random input arrives in a different order than before, so a run doesn't repeat the old version's run exactly, only its statistics.
+
 ## The fly trades a market
 
 Then I put the same two brains in a field of candlesticks and let them trade. The market goes in through senses I made up: a smell for oversold and overbought, a breeze for busy bars, sugar and bitter for an open trade's profit and loss. The fly goes in when its landing cells get loud and gets out when its jump cells do. My first try never traded at all: the whole brain bursts for its first second, and that burst set levels the cells never reached again. Measuring the levels over the last 120 bars instead, without the burst, fixed it.

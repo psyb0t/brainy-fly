@@ -10,7 +10,9 @@ ARG USER_ID=1000
 ARG GROUP_ID=1000
 
 # The steps write their outputs under data/ and website/, and node and Python want a writable home.
-ENV HOME=/tmp
+# torch.compile keeps the GPU code it builds under data/, as the Makefile's runs do.
+ENV HOME=/tmp \
+    TORCHINDUCTOR_CACHE_DIR=/work/data/torch-cache
 USER root
 # The dev image leaves make to the host, but here every target runs through it.
 RUN apt-get update \
