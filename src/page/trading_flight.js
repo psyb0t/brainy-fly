@@ -2,7 +2,7 @@
 // the trades the book made of that, next to the other flies and traders who flipped coins.
 import { COLORS, find, make } from "./canvas.js";
 import { CandleChart } from "./candle_chart.js";
-import { CandleField } from "./candle_field.js";
+import { CandleField } from "../market/candle_field.js";
 import { EquityChart } from "./equity_chart.js";
 
 const RUN_UP_SECONDS = 1.2;

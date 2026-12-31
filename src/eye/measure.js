@@ -4,9 +4,9 @@
 
 const { readFileSync, writeFileSync } = require("node:fs");
 const { BRAIN_STEP_SECONDS, FlyBrain } = require("./brain.js");
-const { BALL_SECONDS, Flight, HIGHEST, LOWEST, ballAhead } = require("./flight.js");
+const { BALL_SECONDS, Flight, HIGHEST, LOWEST, ballAhead } = require("../meadow/flight.js");
 const { Senses } = require("./senses.js");
-const { Eye, World, landOn, randomFrom } = require("./world.js");
+const { Eye, World, landOn, randomFrom } = require("../meadow/world.js");
 
 const HOLD_SECONDS = 0.7;
 const SETTLE_SECONDS = 0.8;

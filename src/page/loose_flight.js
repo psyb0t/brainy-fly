@@ -1,7 +1,7 @@
 // The flight in which the fly is left alone: what its brain cells say, what its body needs, and what
 // came of it.
 import { COLORS, find, make } from "./canvas.js";
-import { OpenMeadow } from "./places.js";
+import { OpenMeadow } from "../meadow/places.js";
 
 const RUN_UP_SECONDS = 1.2;
 const SHIT_SECONDS = 1.4;

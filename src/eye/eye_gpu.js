@@ -1,7 +1,7 @@
 // Talk to gpu_brain.py: brightness in, motion and firing out, step by step.
 "use strict";
 
-const { GpuServer } = require("./gpu_server.js");
+const { GpuServer } = require("../gpu/gpu_server.js");
 
 const MOTION_CELLS = ["T4a", "T4b", "T4c", "T4d", "T5a", "T5b", "T5c", "T5d"];
 const FLOWS = 2;
@@ -9,7 +9,7 @@ const FLOWS = 2;
 class GpuBrain extends GpuServer {
   constructor(fly, flies, columns) {
     const perFly = (FLOWS + MOTION_CELLS.length) * columns;
-    super({ script: "gpu_brain.py", args: [fly, flies], answers: perFly * flies });
+    super({ script: "eye/gpu_brain.py", args: [fly, flies], answers: perFly * flies });
     this.flies = flies;
     this.columns = columns;
     this.perFly = perFly;

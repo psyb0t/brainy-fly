@@ -40,7 +40,7 @@ import {
   nearestCopy,
   randomFrom,
   uprightness,
-} from "./world.js";
+} from "../meadow/world.js";
 
 const HAZE = 0xc3d3e2;
 const HAZE_FROM = 11;

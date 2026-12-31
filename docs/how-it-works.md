@@ -28,7 +28,7 @@ The body's needs run beside the loop. Hunger grows while flying and falls while 
 
 ## The numbers I picked
 
-These live in `src/wanderer.js`. Change one and the fly behaves differently, which is the clearest sign of how much of the behavior they carry.
+These live in `src/meadow/wanderer.js`. Change one and the fly behaves differently, which is the clearest sign of how much of the behavior they carry.
 
 | What | Value |
 | --- | --- |
@@ -58,17 +58,17 @@ The trading page runs the same loop on a field of candlesticks, with market sens
 
 | File | What it does |
 | --- | --- |
-| `src/prepare_wiring.py` | Builds the published and the calmed wiring, cell classes and sense groups |
-| `src/whole_fly.py` | The Shiu et al. simulation in PyTorch, for several flies at once |
-| `src/check_whole_fly.py` | Compares it with the authors' saved sugar run |
-| `src/whole_brain.py`, `src/whole_gpu.js` | Runs it step by step for the meadow |
-| `src/record_answers.py`, `src/fit_answers.py` | Random senses in, firing out, readouts fitted |
-| `src/export_brain.py`, `src/brain.js`, `src/check_brain.js` | The flyvis eye exported, ported to JavaScript and checked |
-| `src/gpu_brain.py`, `src/gpu.js` | The flyvis eye on the GPU for many flies |
-| `src/measure.js`, `src/judge.js`, `src/senses.js` | The eye's drift and looming readouts |
-| `src/record_near.js`, `src/fit_near.py`, `src/nearness.js` | The eye's closeness readout |
-| `src/world.js`, `src/places.js` | The meadow and the eye's rays |
-| `src/wanderer.js`, `src/record_day.js` | The fly left alone, and its recording |
-| `src/pilot.js`, `src/record.js` | The pushed-around flight, and its recording |
-| `src/gpu_meter.js`, `src/gpu_panel.js` | The GPU's readings while a flight is recorded, and the page panel that replays them |
-| `src/assemble.js`, `src/page.html`, `src/view.js` and the other page files | The page |
+| `src/whole_brain/prepare_wiring.py` | Builds the published and the calmed wiring, cell classes and sense groups |
+| `src/whole_brain/whole_fly.py` | The Shiu et al. simulation in PyTorch, for several flies at once |
+| `src/whole_brain/check_whole_fly.py` | Compares it with the authors' saved sugar run |
+| `src/whole_brain/whole_brain.py`, `src/whole_brain/whole_gpu.js` | Runs it step by step for the meadow |
+| `src/whole_brain/record_answers.py`, `src/whole_brain/fit_answers.py` | Random senses in, firing out, readouts fitted |
+| `src/eye/export_brain.py`, `src/eye/brain.js`, `src/eye/check_brain.js` | The flyvis eye exported, ported to JavaScript and checked |
+| `src/eye/gpu_brain.py`, `src/eye/eye_gpu.js` | The flyvis eye on the GPU for many flies |
+| `src/eye/measure.js`, `src/eye/fit_calibration.js`, `src/eye/senses.js` | The eye's drift and looming readouts |
+| `src/eye/record_near.js`, `src/eye/fit_near.py`, `src/eye/nearness.js` | The eye's closeness readout |
+| `src/meadow/world.js`, `src/meadow/places.js` | The meadow and the eye's rays |
+| `src/meadow/wanderer.js`, `src/meadow/record_day.js` | The fly left alone, and its recording |
+| `src/meadow/pilot.js`, `src/meadow/record_flight.js` | The pushed-around flight, and its recording |
+| `src/gpu/gpu_meter.js`, `src/page/gpu_panel.js` | The GPU's readings while a flight is recorded, and the page panel that replays them |
+| `src/page/assemble.js`, `src/page/page.html`, `src/page/view.js` and the other page files | The page |

@@ -1,4 +1,4 @@
-// The inner loop of the motion reader's filters, compiled to WebAssembly by build.sh.
+// The inner loop of the motion reader's filters, compiled to WebAssembly by scripts/build_kernel.sh.
 
 // Add weight times source to output, over a square of side columns in grids wide columns across.
 // Both pointers are at the square's first cell. Rows are done four cells at a time, so up to three

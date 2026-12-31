@@ -1,7 +1,7 @@
 // The pretrained fly eye (flyvis), stepped in plain JavaScript from export_brain.py's file.
 "use strict";
 
-const { FlowReader } = require("./reader.js");
+const { FlowReader } = require("./motion_reader.js");
 
 const BRAIN_STEP_SECONDS = 0.02;
 const GREY = 0.5;

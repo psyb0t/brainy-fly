@@ -2,7 +2,7 @@
 // the current moment, the 200-bar average, where each trade went in and out, and the open trade's
 // stop loss and take profit.
 import { COLORS, find, sizeCanvas } from "./canvas.js";
-import { barSoFar } from "./candle_field.js";
+import { barSoFar } from "../market/candle_field.js";
 
 const SHOWN_BARS = 80;
 // Empty bars to the right of the newest one, room for the price tags.

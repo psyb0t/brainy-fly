@@ -44,7 +44,8 @@ make build
 | --- | --- |
 | `make fetch` | Download the inputs, each at a fixed version, and check the wiring annotations against their checksum |
 | `make wiring` | Turn the published wiring into the files the whole brain runs on, including the calmed version |
-| `make test` | Run each brain on its authors' own test and compare the results with theirs |
+| `make test` | Run the unit tests, then each brain on its authors' own test, and compare the results with theirs |
+| `make test-unit` | Test the market scripts' checks, costs and indicators, without a GPU or any downloads |
 | `make eye` | Calibrate what the eye brain reports and record the pushed-around flight |
 | `make near` | Learn how the eye's motion cells tell that something is close |
 | `make answers` | Feed the whole brain random senses, record what it does and fit the readout |
@@ -78,11 +79,25 @@ That writes the API's market directory, the senses and `trades.json` into `marke
 
 | Path | What's in it |
 | --- | --- |
-| `src/` | The brains on the GPU (Python), the meadow and the fly's body (JavaScript), the page |
+| `src/eye/` | The flyvis eye: exported, ported to JavaScript, run on the GPU, and its readouts |
+| `src/whole_brain/` | The Shiu et al. whole brain in PyTorch, its calmed wiring and its fitted readouts |
+| `src/gpu/` | The bridge that lets the node recorders step the Python brains, and the GPU meter |
+| `src/meadow/` | The meadow, the fly left alone, the pushed-around flight, and their recorders |
+| `src/market/` | Market data, the trading senses and rules, and the trade recorder |
+| `src/page/` | The page: the 3D view, the charts, and `assemble.js` that bundles it with the recordings |
 | `scripts/` | Downloading the inputs, compiling the eye's inner loop to WebAssembly |
 | `website/` | The finished pages, which GitHub Pages serves |
 | `docs/` | The story, how it works, the candle field, credits |
 | `data/` | Downloads and everything built from them, not in Git |
+
+## Where to start
+
+- How one step goes from senses to actions: [docs/how-it-works.md](docs/how-it-works.md), then `src/meadow/wanderer.js`, the fly left alone.
+- How the fly decides: `src/meadow/wanderer.js`. Its thresholds are tuned to the whole-brain simulation in `src/whole_brain/whole_fly.py`, so change one and re-check the other.
+- The trading: `src/market/trader.js` and [docs/candle-field.md](docs/candle-field.md).
+- What the page shows: `src/page/view.js`.
+
+Files that start with `"use strict"` and `require` run in node. Files that use `import` run in the page, and `src/page/assemble.js` bundles them. Every step has a make target, and `make help` lists them.
 
 ## Credits and license
 

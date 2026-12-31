@@ -7,7 +7,7 @@ The meadow and the trading page run on other people's published work. If you use
 Shiu, P.K., Sterne, G.R., Spiller, N. et al. "A Drosophila computational brain model reveals sensorimotor processing." Nature 634, 210-219 (2024).
 
 - Code: https://github.com/philshiu/Drosophila_brain_model at commit `91bdd1e7dcf193f3e7ca5a8933497fcef63b7960`, MIT license.
-- `src/whole_fly.py` is my PyTorch rewrite of their model, with their parameters.
+- `src/whole_brain/whole_fly.py` is my PyTorch rewrite of their model, with their parameters.
 
 ## The eye
 

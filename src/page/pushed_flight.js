@@ -1,6 +1,6 @@
 // The flight in which the fly gets pushed around: its feelings, its plans and the tryouts.
 import { COLORS, find, make, sizeCanvas } from "./canvas.js";
-import { World } from "./world.js";
+import { World } from "../meadow/world.js";
 
 const CHART_TOP = 1.9;
 const LOOM_TOP = 0.2;

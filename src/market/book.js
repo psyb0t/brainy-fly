@@ -2,7 +2,7 @@
 // stop, so the only thing that differs between them is when they get in, which way and when they
 // bail out. Prices in the bars are bid prices; buying pays the bar's spread.
 //
-// market.costs, written by market_senses.py from a market directory (src/market_format.py), holds
+// market.costs, written by market_senses.py from a market directory (market_format.py), holds
 // the account, the instrument, every bar's costs in the account's money and the cross rates of the
 // currencies the account does not count in. The book starts from the account's balance, sizes
 // trades on the instrument's lots, refuses an entry whose margin the money cannot hold, charges

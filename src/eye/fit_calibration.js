@@ -1,5 +1,5 @@
 // Fit the readings on some meadows and score them on others.
-// Usage: node judge.js <calibration.json> <meadows to learn from> <rows.json>...
+// Usage: node fit_calibration.js <calibration.json> <meadows to learn from> <rows.json>...
 "use strict";
 
 const { readFileSync, writeFileSync } = require("node:fs");

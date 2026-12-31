@@ -1,11 +1,11 @@
 // Play back the recorded flights: the 3D meadow, the fly's eye, and what its brains said.
-import { Candles } from "./candles.js";
+import { Candles } from "./trading_flight.js";
 import { find } from "./canvas.js";
 import { Chart } from "./chart.js";
 import { EyeCanvas } from "./eye_canvas.js";
 import { GpuPanel } from "./gpu_panel.js";
-import { Loose } from "./loose.js";
-import { Pushed } from "./pushed.js";
+import { Loose } from "./loose_flight.js";
+import { Pushed } from "./pushed_flight.js";
 import { Recording, unpack } from "./recording.js";
 import { Stage } from "./stage.js";
 

@@ -6,13 +6,13 @@
 "use strict";
 
 const { readFileSync, writeFileSync } = require("node:fs");
-const { GpuMeter } = require("./gpu_meter.js");
+const { GpuMeter } = require("../gpu/gpu_meter.js");
 const { Book } = require("./book.js");
 const { CandleField, STEPS_PER_BAR } = require("./candle_field.js");
-const { GpuBrain } = require("./gpu.js");
+const { GpuBrain } = require("../eye/eye_gpu.js");
 const { STEP_SECONDS, Trader } = require("./trader.js");
-const { WholeBrain } = require("./whole_gpu.js");
-const { Eye, randomFrom } = require("./world.js");
+const { WholeBrain } = require("../whole_brain/whole_gpu.js");
+const { Eye, randomFrom } = require("../meadow/world.js");
 
 const FLY = "000";
 const BYTE = 255;

@@ -4,11 +4,11 @@
 "use strict";
 
 const { readFileSync, writeFileSync } = require("node:fs");
-const { Flight } = require("./flight.js");
-const { GpuBrain } = require("./gpu.js");
+const { Flight } = require("../meadow/flight.js");
+const { GpuBrain } = require("./eye_gpu.js");
 const { NEAR_SMOOTH, trueNearness, windowsOf } = require("./nearness.js");
-const { OpenMeadow } = require("./places.js");
-const { Eye, randomFrom } = require("./world.js");
+const { OpenMeadow } = require("../meadow/places.js");
+const { Eye, randomFrom } = require("../meadow/world.js");
 
 const FLY = "000";
 const MEADOWS = 8;

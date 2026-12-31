@@ -2,7 +2,7 @@
 import { PerspectiveCamera, SRGBColorSpace, Vector3, WebGLRenderer } from "three";
 import { SHARPEST, find } from "./canvas.js";
 import { FlyBody } from "./fly_body.js";
-import { Meadow } from "./meadow.js";
+import { Meadow } from "./meadow_3d.js";
 
 const CHASE = { turn: 0.5, lift: 0.3, away: 0.95 };
 const FOLLOW_SECONDS = 0.5;

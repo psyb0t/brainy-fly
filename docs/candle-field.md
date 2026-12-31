@@ -118,7 +118,7 @@ Every cost is positive when the trader pays it and negative when the trader is p
 
 ### From the market data API
 
-Without `MARKET_DIR`, `make market` writes a market directory from the market data API. The API keeps each symbol's trading costs by day, and `src/market_api.py` turns every one of them that applies into per-bar costs:
+Without `MARKET_DIR`, `make market` writes a market directory from the market data API. The API keeps each symbol's trading costs by day, and `src/market/market_api.py` turns every one of them that applies into per-bar costs:
 
 - **Spread**, from each bar's recorded spread. Bars with no spread recorded get that month's estimate from the API.
 - **Swaps**, for every night a trade is held over the broker's midnight, taken as 22:00 UTC. Each midnight counts as the weekday of the broker day it ends: none for Saturday and Sunday, triple for the broker's triple-swap day. The swap mode says how to read the rate: points per lot, money per lot in the profit currency, or a yearly percentage of the price (the current price, or the price the trade opened at), spread over 360 days. Swap terms are recorded only from the day the API began keeping them, so earlier bars borrow the first record; `make market` prints how many bars did.
@@ -210,13 +210,13 @@ make trades trading-page MARKET_DIR=/path/to/market SHOWN_BARS=720
 
 | File | What it does |
 | --- | --- |
-| `src/market_format.py` | Reads and checks a market directory |
-| `src/market_api.py` | Writes a market directory from the market data API, with every cost per bar |
-| `src/market_senses.py` | ATR, the 200-bar average, the four stochastics, the reasons to buy and sell and the volume, with the account and the costs for the book |
-| `src/candle_field.js` | The candles as a world the eye can see |
-| `src/trader.js` | Senses in, decisions out, for one fly |
-| `src/book.js` | Positions, stops, targets and costs |
-| `src/record_trades.js` | The flies and coin flippers, and the recording |
-| `src/window_trades.js` | Cuts the recording down to the bars the page replays |
-| `src/candles.js` | The flight on the page |
-| `src/candle_chart.js`, `src/equity_chart.js` | The candlestick chart and the equity chart on the page |
+| `src/market/market_format.py` | Reads and checks a market directory |
+| `src/market/market_api.py` | Writes a market directory from the market data API, with every cost per bar |
+| `src/market/market_senses.py` | ATR, the 200-bar average, the four stochastics, the reasons to buy and sell and the volume, with the account and the costs for the book |
+| `src/market/candle_field.js` | The candles as a world the eye can see |
+| `src/market/trader.js` | Senses in, decisions out, for one fly |
+| `src/market/book.js` | Positions, stops, targets and costs |
+| `src/market/record_trades.js` | The flies and coin flippers, and the recording |
+| `src/market/window_trades.js` | Cuts the recording down to the bars the page replays |
+| `src/page/trading_flight.js` | The flight on the page |
+| `src/page/candle_chart.js`, `src/page/equity_chart.js` | The candlestick chart and the equity chart on the page |

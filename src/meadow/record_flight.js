@@ -1,11 +1,11 @@
 // Fly the same tryouts through many meadows at once with the brain on the GPU, and save one flight
 // step by step together with every flight's answers.
-// Usage: node record.js <brain.json> <brain-check.json> <calibration.json> <flight.json>.
+// Usage: node record_flight.js <brain.json> <brain-check.json> <calibration.json> <flight.json>.
 "use strict";
 
 const { readFileSync, writeFileSync } = require("node:fs");
-const { GpuMeter } = require("./gpu_meter.js");
-const { GpuBrain } = require("./gpu.js");
+const { GpuMeter } = require("../gpu/gpu_meter.js");
+const { GpuBrain } = require("../eye/eye_gpu.js");
 const { BRAIN_STEP_SECONDS, CLEAR_MOTION, LOOM_LEVEL, Pilot, TRYOUTS } = require("./pilot.js");
 const { Eye } = require("./world.js");
 

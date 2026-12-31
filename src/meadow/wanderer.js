@@ -3,9 +3,9 @@
 "use strict";
 
 const { Flight } = require("./flight.js");
-const { Nearness } = require("./nearness.js");
+const { Nearness } = require("../eye/nearness.js");
 const { gapTo } = require("./places.js");
-const { Senses } = require("./senses.js");
+const { Senses } = require("../eye/senses.js");
 const { landOn } = require("./world.js");
 
 const STEP_SECONDS = 0.02;

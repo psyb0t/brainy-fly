@@ -5,8 +5,10 @@ const { spawn } = require("node:child_process");
 const { resolve } = require("node:path");
 
 const PYTHON = process.env.PYTHON ?? "python";
+// Brain scripts are named by their path under src/.
+const SRC = resolve(__dirname, "..");
 // Where make keeps everything it downloads and builds.
-const DATA = resolve(__dirname, "../data");
+const DATA = resolve(SRC, "../data");
 const FLOAT_BYTES = 4;
 
 class GpuServer {
@@ -16,7 +18,7 @@ class GpuServer {
     this.wanted = answers * FLOAT_BYTES;
     this.pieces = [];
     this.received = 0;
-    this.process = spawn(PYTHON, ["-u", resolve(__dirname, script), ...args.map(String)], {
+    this.process = spawn(PYTHON, ["-u", resolve(SRC, script), ...args.map(String)], {
       env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
       stdio: ["pipe", "pipe", "inherit"],
     });

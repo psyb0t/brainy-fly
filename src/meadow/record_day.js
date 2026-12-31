@@ -4,11 +4,11 @@
 "use strict";
 
 const { readFileSync, writeFileSync } = require("node:fs");
-const { GpuMeter } = require("./gpu_meter.js");
-const { GpuBrain } = require("./gpu.js");
+const { GpuMeter } = require("../gpu/gpu_meter.js");
+const { GpuBrain } = require("../eye/eye_gpu.js");
 const { OpenMeadow } = require("./places.js");
 const wanderer = require("./wanderer.js");
-const { WholeBrain } = require("./whole_gpu.js");
+const { WholeBrain } = require("../whole_brain/whole_gpu.js");
 const { Eye, TILE, randomFrom } = require("./world.js");
 
 const FLY = "000";

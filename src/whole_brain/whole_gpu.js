@@ -1,7 +1,7 @@
 // Talk to whole_brain.py: how hard each sense is driven goes in, what the whole brain does comes out.
 "use strict";
 
-const { DATA, GpuServer } = require("./gpu_server.js");
+const { DATA, GpuServer } = require("../gpu/gpu_server.js");
 
 const WIRING = `${DATA}/wiring`;
 
@@ -31,7 +31,7 @@ const OUTPUTS = [
 class WholeBrain extends GpuServer {
   constructor(flies) {
     super({
-      script: "whole_brain.py",
+      script: "whole_brain/whole_brain.py",
       args: [`${WIRING}/calmed.npz`, `${WIRING}/groups.npz`, `${WIRING}/readout.npz`, flies],
       answers: flies * OUTPUTS.length,
     });

@@ -1,7 +1,7 @@
 // How near things in front of the fly are: the truth from the world, and what its motion cells say.
 "use strict";
 
-const { COLUMN_RADIANS } = require("./world.js");
+const { COLUMN_RADIANS } = require("../meadow/world.js");
 
 const COLUMN_DEGREES = (COLUMN_RADIANS * 180) / Math.PI;
 // The part of the eye that is watched, around the flight direction.

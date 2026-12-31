@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compile the motion reader's inner loop to WebAssembly and store it as the text reader.js loads.
+# Compile the motion reader's inner loop to WebAssembly and store it as the text motion_reader.js loads.
 # Usage: build_kernel.sh <kernel.ts> <kernel.wasm> <kernel.generated.js>.
 set -euo pipefail
 trap 'log ERROR "command failed exit=$?"' ERR

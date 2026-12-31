@@ -2,8 +2,8 @@
 "use strict";
 
 const { BALL_RADIUS, BALL_SUDDENNESS, Flight, START_HEIGHT, ballStart } = require("./flight.js");
-const { MOTION_CELLS } = require("./gpu.js");
-const { Senses } = require("./senses.js");
+const { MOTION_CELLS } = require("../eye/eye_gpu.js");
+const { Senses } = require("../eye/senses.js");
 const { World, landOn } = require("./world.js");
 
 const BRAIN_STEP_SECONDS = 0.02;

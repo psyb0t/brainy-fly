@@ -8,9 +8,9 @@
 
 const { Book } = require("./book.js");
 const { STEPS_PER_BAR } = require("./candle_field.js");
-const { Nearness } = require("./nearness.js");
-const { Senses } = require("./senses.js");
-const { landOn } = require("./world.js");
+const { Nearness } = require("../eye/nearness.js");
+const { Senses } = require("../eye/senses.js");
+const { landOn } = require("../meadow/world.js");
 
 const STEP_SECONDS = 0.02;
 const WAKING_SECONDS = 1;

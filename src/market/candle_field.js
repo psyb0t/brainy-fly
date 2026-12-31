@@ -3,7 +3,7 @@
 // the current price, so any symbol looks alike. Lengths are in centimetres, as in world.js.
 "use strict";
 
-const { VIEW_REACH, World } = require("./world.js");
+const { VIEW_REACH, World } = require("../meadow/world.js");
 
 const FIELD_SEED = 7;
 const STEPS_PER_BAR = 10;
